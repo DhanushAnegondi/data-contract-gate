@@ -8,7 +8,7 @@ import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,7 +16,13 @@ import yaml
 
 from contractgate.buf import buf_breaking, buf_build
 from contractgate.git import blob, git, require_full_clone
-from contractgate.history import subject_history
+from contractgate.history import (
+    History,
+    consumers_doc,
+    contract_doc,
+    contracts_at,
+    subject_history,
+)
 from contractgate.lint import ODCS_SCHEMA, consumers_file, custom, lint, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, registry_check
 from contractgate.report import (
@@ -60,7 +66,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         require_full_clone(args.repo)
         shas = {k: git(args.repo, "rev-parse", f"{v}^{{commit}}").strip() for k, v in shas.items()}
         findings, hit = _gate(
-            args.repo, shas["base"], shas["head"], (registry, args.subject_prefix), steps
+            args.repo,
+            (shas["base"], shas["head"]),
+            (registry, args.subject_prefix),
+            steps,
+            started.date(),
         )
     except (GateInfraError, OSError) as e:  # OSError: a missing tool such as npx or git
         findings, hit = [Finding("INFRA", "", None, None, None, "infra", None, None, str(e))], []
@@ -96,7 +106,8 @@ def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text()) if path.exists() else {}
 
 
-def _gate(repo: Path, base: str, head: str, registry: tuple[str, str], steps: dict[str, int]):
+def _gate(repo: Path, refs: tuple[str, str], registry: tuple[str, str], steps, today: date):
+    base, head = refs
     with TemporaryDirectory() as tmp:
         head_root = Path(tmp)
         _export(repo, head, head_root)
@@ -106,20 +117,27 @@ def _gate(repo: Path, base: str, head: str, registry: tuple[str, str], steps: di
         changed = {
             Path(*Path(name).parts[:3])
             for name in git(
-                repo, "diff", "--name-only", "-z", f"{base}...{head}", "--", "contracts/"
+                repo,
+                "diff",
+                "-z",
+                "--name-only",
+                "--no-renames",
+                f"{base}...{head}",
+                "--",
+                "contracts/",
             ).split("\0")
             if len(Path(name).parts) >= 4
         }
         with _step(steps, "lint"):
-            findings = _lint_all(repo, base, head_root, dirs, changed)
-        if findings:
+            findings = _lint_all(repo, base, head_root, dirs, changed, today)
+        if any(f.failure_class != "info" for f in findings):
             return findings, []
         hit: list[dict] = []
         for contract_dir in [d for d in dirs if d in changed]:
             found, rows = _gate_contract(
-                repo, base, head, head_root / contract_dir, contract_dir, registry, steps
+                repo, base, head, head_root / contract_dir, registry, steps
             )
-            findings += found
+            findings += [f for f in found if f.failure_class != "info" or f not in findings]
             hit += rows
         return findings, hit
 
@@ -136,33 +154,29 @@ def _export(repo: Path, ref: str, dest: Path) -> None:
 
 
 def _lint_all(
-    repo: Path, base: str, head_root: Path, dirs: list[Path], changed: set[Path]
+    repo: Path, base: str, head_root: Path, dirs: list[Path], changed: set[Path], today: date
 ) -> list[Finding]:
     odcs = json.loads(ODCS_SCHEMA.read_text())
-    findings = [
-        Finding(
-            "L11",
-            str(d),
-            None,
-            None,
-            None,
-            "lint",
-            str(d),
-            None,
-            f"{d}: a contract dir cannot be deleted",
-        )
-        for d in sorted(changed - set(dirs))
-        if blob(repo, base, d / "contract.yaml") is not None
-    ]
+    base_contracts = dict(contracts_at(repo, base))
+    base_dirs = {custom(c).get("registrySubject"): d for d, c in base_contracts.items() if c}
+    findings: list[Finding] = []
     for contract_dir in dirs:
-        base_text = blob(repo, base, contract_dir / "contract.yaml")
-        base_contract = yaml.safe_load(base_text) if base_text is not None else None
+        head = contract_doc((head_root / contract_dir / "contract.yaml").read_text()) or {}
+        # a moved dir is checked against the base dir that declared its subject
+        base_dir = (
+            contract_dir
+            if contract_dir in base_contracts
+            else base_dirs.get(custom(head).get("registrySubject"))
+        )
+        base_contract = base_contracts.get(base_dir)
         findings += lint(head_root / contract_dir, odcs, base_contract)
         if base_contract is not None and contract_dir in changed:
-            findings += _consumer_drop(repo, base, head_root, contract_dir)
+            findings += _consumer_drop(repo, base, head_root, contract_dir, base_dir)
     if findings:
         return findings
-    findings = _shared_subjects(head_root, dirs)
+    findings = _shared_subjects(head_root, dirs) + _removed_subjects(
+        repo, base, base_contracts, head_root, dirs, today
+    )
     for contract_dir in sorted(changed & set(dirs)):
         if schema_format(_load(head_root / contract_dir / "contract.yaml")) == "protobuf":
             findings += buf_build(head_root, contract_dir)
@@ -181,15 +195,63 @@ def _shared_subjects(head_root: Path, dirs: list[Path]) -> list[Finding]:
     ]
 
 
-def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -> list[Finding]:
+def _removed_subjects(
+    repo: Path,
+    base: str,
+    base_contracts: dict[Path, dict | None],
+    head_root: Path,
+    dirs: list[Path],
+    today: date,
+) -> list[Finding]:
+    declared = {custom(_load(head_root / d / "contract.yaml")).get("registrySubject") for d in dirs}
+    findings: list[Finding] = []
+    for d, contract in base_contracts.items():
+        if contract is None:
+            if d not in dirs:
+                findings.append(
+                    _info(f"{d}/contract.yaml at base is not a valid contract: removed")
+                )
+            continue
+        subject = custom(contract).get("registrySubject")
+        if subject in declared:
+            continue
+        consumers = consumers_doc(blob(repo, base, d / consumers_file(contract)))
+        if consumers is None:
+            findings.append(_info(f"{d}: base consumers file is not valid, removal not checked"))
+        elif not _retired(contract, consumers, today):
+            message = f"{d}: subject {subject} removed before its sunsetDate and consumer migration"
+            findings.append(
+                Finding("L15", str(d), None, None, None, "lint", subject, None, message)
+            )
+    return findings
+
+
+def _retired(contract: dict, consumers: dict, today: date) -> bool:
+    """Design section 7: sunsetDate reached and every external consumer carries migrated_to."""
+    try:
+        sunset = date.fromisoformat(str(custom(contract).get("sunsetDate")))
+    except ValueError:
+        return False
+    return sunset <= today and all(
+        c.get("migrated_to") or c.get("internal") for c in consumers.get("consumers") or []
+    )
+
+
+def _info(message: str) -> Finding:
+    return Finding("INFO", "", None, None, None, "info", None, None, message)
+
+
+def _consumer_drop(
+    repo: Path, base: str, head_root: Path, contract_dir: Path, base_dir: Path
+) -> list[Finding]:
     head_dir = head_root / contract_dir
 
     def at_base(name: str) -> str | None:
-        return blob(repo, base, contract_dir / name)
+        return blob(repo, base, base_dir / name)
 
     head_contract = _load(head_dir / "contract.yaml")
-    base_file = consumers_file(yaml.safe_load(at_base("contract.yaml") or "{}"))
-    base_consumers = yaml.safe_load(at_base(base_file) or "{}") or {}
+    base_file = consumers_file(contract_doc(at_base("contract.yaml") or "") or {})
+    base_consumers = consumers_doc(at_base(base_file)) or {}
     head_consumers = _load(head_dir / consumers_file(head_contract))
     head_ids = {c["id"] for c in head_consumers.get("consumers") or []}
     kept = [c for c in base_consumers.get("consumers") or [] if c["id"] in head_ids]
@@ -208,7 +270,7 @@ def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -
     return [Finding("L12", str(contract_dir), None, None, None, "lint", None, None, message)]
 
 
-def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registry, steps):
+def _gate_contract(repo, base, head, head_dir: Path, registry, steps):
     contract = _load(head_dir / "contract.yaml")
     props = custom(contract)
     with _step(steps, "format"):
@@ -232,10 +294,7 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     if prior and fmt == "protobuf":
         with _step(steps, "BUF"):
             findings += buf_breaking(repo, history.dir_revisions, head_dir)
-    base_file = consumers_file(
-        yaml.safe_load(blob(repo, base, contract_dir / "contract.yaml") or "{}")
-    )
-    base_consumers = yaml.safe_load(blob(repo, base, contract_dir / base_file) or "{}") or {}
+    base_consumers = _base_consumers(repo, history)
     with _step(steps, "semantic"):
         seen: set[tuple] = set()
         for version in reversed(prior):
@@ -246,7 +305,20 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     findings = [replace(f, contract=contract["id"]) for f in findings]
     with _step(steps, "affected"):
         rows = affected(findings, base_consumers, _load(head_dir / consumers_file(contract)))
-    return findings, rows
+    notes = [
+        _info(f"history skips {path} at {sha}: not a valid contract, so never a version")
+        for path, sha in history.skipped.items()
+    ]
+    return findings + notes, rows
+
+
+def _base_consumers(repo: Path, history: History) -> dict:
+    """Consumers of the subject's latest base snapshot, wherever its directory was then."""
+    if not history.versions:
+        return {}
+    latest = history.dir_revisions[-1]
+    name = consumers_file(history.versions[-1].contract)
+    return consumers_doc(blob(repo, latest.sha, latest.contract_dir / name)) or {}
 
 
 def _in_scope(finding: Finding, mode: str, latest: int) -> bool:

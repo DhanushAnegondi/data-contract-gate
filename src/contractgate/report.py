@@ -27,7 +27,7 @@ class Finding:
     field: str | None
     direction: Literal["backward", "forward", "both"] | None
     baseline_version: int | None
-    failure_class: Literal["breaking", "lint", "infra"]
+    failure_class: Literal["breaking", "lint", "infra", "info"]
     old: str | None
     new: str | None
     message: str

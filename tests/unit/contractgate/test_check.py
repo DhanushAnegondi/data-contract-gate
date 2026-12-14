@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import uuid
 
+import pytest
 import yaml
 from gate_helpers import commit_dir, git, mini_files, proto_files, v1_files
 
@@ -188,7 +189,7 @@ def test_deleting_a_contract_dir_is_lint(repo, tmp_path):
     git(repo, "commit", "-qm", "delete")
     code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
     assert code == 2
-    assert {f["check"] for f in read(out)["findings"]} == {"L11"}
+    assert {f["check"] for f in read(out)["findings"]} == {"L15"}
 
 
 A_INT = {"name": "a", "type": "int"}
@@ -324,3 +325,151 @@ def test_missing_npx_is_infra_exit_3_with_a_report(repo, tmp_path, monkeypatch):
     report = read(out)
     assert (report["outcome"], checks(out)) == ("infra", {"INFRA"})
     assert "npx" in report["findings"][0]["message"]
+
+
+def moved(repo, old_rel, new_rel, files):
+    git(repo, "checkout", "-q", "-b", f"pr-{uuid.uuid4().hex[:6]}")
+    git(repo, "rm", "-rq", old_rel)
+    return commit_dir(repo, new_rel, files, "move")
+
+
+@pytest.mark.parametrize("renames", ["true", "false"])
+def test_moving_a_dir_to_a_new_subject_is_lint(repo, tmp_path, renames):
+    git(repo, "config", "diff.renames", renames)
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvA", [A_INT]))
+    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mvB", [A_STRING]))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 2
+    assert checks(out) == {"L15"}
+
+
+@pytest.mark.parametrize("renames", ["true", "false"])
+def test_clean_move_of_an_unchanged_contract_passes(repo, tmp_path, renames):
+    git(repo, "config", "diff.renames", renames)
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mv", [A_INT]))
+    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mv", [A_INT]))
+    code, out = run(repo, base, head, tmp_path)
+    assert (code, read(out)["findings"]) == (0, [])
+
+
+def sunset(files, when, migrated):
+    contract = yaml.safe_load(files["contract.yaml"])
+    contract["customProperties"].append({"property": "sunsetDate", "value": when})
+    consumers = yaml.safe_load(files["consumers.yaml"])
+    if migrated:
+        consumers["consumers"][0]["migrated_to"] = 2
+    return {
+        **files,
+        "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
+        "consumers.yaml": yaml.safe_dump(consumers, sort_keys=False),
+    }
+
+
+@pytest.mark.parametrize(
+    ("when", "migrated", "expected"),
+    [("2020-01-01", True, 0), ("2999-01-01", True, 2), ("2020-01-01", False, 2)],
+    ids=["sunset-passed-all-migrated", "sunset-ahead", "reader-not-migrated"],
+)
+def test_removing_a_subject_needs_its_sunset_and_migrated_readers(
+    repo, tmp_path, when, migrated, expected
+):
+    commit_dir(repo, "contracts/keep/v1", mini_files("m12-keep", [A_INT]))
+    base = commit_dir(
+        repo, "contracts/m/v1", sunset(mini_files("m12-sun", [A_INT]), when, migrated)
+    )
+    git(repo, "checkout", "-q", "-b", "pr-retire")
+    git(repo, "rm", "-rq", "contracts/m")
+    git(repo, "commit", "-qm", "retire")
+    code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
+    assert code == expected
+    assert checks(out) == ({"L15"} if expected else set())
+
+
+def test_moved_dir_keeps_its_base_readers_for_s06(repo, tmp_path):
+    f = {"name": "f", "type": "int", "default": 0}
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvc", [A_INT, f], readers=["a", "f"]))
+    head = moved(
+        repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mvc", [A_INT], readers=["a"])
+    )
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert checks(out) == {"S06"}
+    assert [r["id"] for r in read(out)["affected"]] == ["reader"]
+
+
+@pytest.mark.parametrize(
+    "broken", ["customProperties: [\n", "- not a mapping\n", "customProperties: [oops]\n"]
+)
+def test_unparsable_old_contract_is_skipped_with_an_info_note(repo, tmp_path, broken):
+    commit_dir(repo, "contracts/m/v1", mini_files("m12-ok", [A_INT]))
+    bad = commit_dir(repo, "contracts/x/v1", {"contract.yaml": broken})
+    base = commit_dir(repo, "contracts/x/v1", mini_files("m12-fixed", [A_INT]))
+    files = mini_files("m12-ok", [A_INT])
+    head = pr(repo, "contracts/m/v1", {**files, "schema.avsc": files["schema.avsc"] + "\n"})
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 0
+    notes = [(f["check"], f["class"]) for f in read(out)["findings"]]
+    assert notes == [("INFO", "info")]
+    message = read(out)["findings"][0]["message"]
+    assert bad in message and "contracts/x/v1/contract.yaml" in message
+
+
+def test_declared_subject_without_a_readable_base_schema_is_a_bootstrap(repo, tmp_path):
+    files = mini_files("m12-noschema", [A_INT])
+    base = commit_dir(
+        repo, "contracts/m/v1", {k: v for k, v in files.items() if k != "schema.avsc"}
+    )
+    code, out = run(repo, base, pr(repo, "contracts/m/v1", files), tmp_path)
+    assert (code, read(out)["findings"]) == (0, [])
+    ran = {s["step"] for s in read(out)["steps"] if s["ran"]}
+    assert not {"REG", "RES"} & ran
+
+
+def reshaped(files, contract_id=None, extra_reader=False, purpose=None):
+    contract = yaml.safe_load(files["contract.yaml"])
+    consumers = yaml.safe_load(files["consumers.yaml"])
+    if contract_id:
+        contract["id"] = consumers["contract"] = contract_id
+    if purpose:
+        contract["description"] = {"purpose": purpose}
+    if extra_reader:
+        consumers["consumers"].append(
+            {"id": "other", "owner": "team-b", "contact": "team-b-oncall", "fields": ["a"]}
+        )
+    return {
+        **files,
+        "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
+        "consumers.yaml": yaml.safe_dump(consumers, sort_keys=False),
+    }
+
+
+def test_moved_dir_keeps_its_identity_check(repo, tmp_path):
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvid", [A_INT]))
+    files = reshaped(mini_files("m12-mvid", [A_INT]), contract_id="m12-other")
+    code, out = run(repo, base, moved(repo, "contracts/m", "contracts/m-new/v1", files), tmp_path)
+    assert (code, checks(out)) == (2, {"L11"})
+
+
+def test_moved_dir_keeps_its_consumer_drop_check(repo, tmp_path):
+    base = commit_dir(
+        repo, "contracts/m/v1", reshaped(mini_files("m12-mvdrop", [A_INT]), extra_reader=True)
+    )
+    files = reshaped(mini_files("m12-mvdrop", [A_INT]), purpose="reworded")
+    code, out = run(repo, base, moved(repo, "contracts/m", "contracts/m-new/v1", files), tmp_path)
+    assert (code, checks(out)) == (2, {"L12"})
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [("consumers.yaml", "- not a mapping\n"), ("contract.yaml", "customProperties: [\n")],
+    ids=["consumers-not-a-mapping", "contract-does-not-parse"],
+)
+def test_removing_an_invalid_base_contract_is_an_info_note(repo, tmp_path, name, text):
+    commit_dir(repo, "contracts/keep/v1", mini_files("m12-keep", [A_INT]))
+    base = commit_dir(repo, "contracts/x/v1", {**mini_files("m12-bad", [A_INT]), name: text})
+    git(repo, "checkout", "-q", "-b", "pr-remove-bad")
+    git(repo, "rm", "-rq", "contracts/x")
+    git(repo, "commit", "-qm", "remove")
+    code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
+    assert (code, checks(out)) == (0, {"INFO"})
+    assert "contracts/x/v1" in read(out)["findings"][0]["message"]
