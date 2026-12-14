@@ -1,0 +1,228 @@
+{
+  "tp": 6,
+  "tn": 6,
+  "fp": 0,
+  "fn": 0,
+  "errors": 0,
+  "cases": [
+    {
+      "id": "avro-reg-alias-rename-consumed-field",
+      "label": "breaking",
+      "expect_check": "REG",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "REG",
+        "RES",
+        "S06"
+      ]
+    },
+    {
+      "id": "avro-reg-fixed-size-changed",
+      "label": "breaking",
+      "expect_check": "REG",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "REG",
+        "RES",
+        "S04"
+      ]
+    },
+    {
+      "id": "avro-reg-transitive-readd-wrong-type-v1-only",
+      "label": "breaking",
+      "expect_check": "REG",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "REG",
+        "RES",
+        "S03",
+        "S04"
+      ]
+    },
+    {
+      "id": "avro-reg-union-branch-reorder",
+      "label": "safe",
+      "expect_check": "REG",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
+    {
+      "id": "avro-res-enum-symbol-added-with-default",
+      "label": "safe",
+      "expect_check": "RES",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
+    {
+      "id": "avro-s05-allowed-lateness-tightened",
+      "label": "safe",
+      "expect_check": "S05",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
+    {
+      "id": "avro-s05-dlqtriage-loosened",
+      "label": "breaking",
+      "expect_check": "S05",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S05"
+      ]
+    },
+    {
+      "id": "avro-s06-consumer-declared-then-field-dropped",
+      "label": "breaking",
+      "expect_check": "S06",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S06"
+      ]
+    },
+    {
+      "id": "proto-buf-fields-moved-into-oneof",
+      "label": "breaking",
+      "expect_check": "BUF",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "BUF"
+      ]
+    },
+    {
+      "id": "proto-buf-json-name-explicit-default",
+      "label": "safe",
+      "expect_check": "BUF",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
+    {
+      "id": "proto-buf-new-oneof-new-fields",
+      "label": "safe",
+      "expect_check": "BUF",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
+    {
+      "id": "proto-buf-optional-field-added",
+      "label": "safe",
+      "expect_check": "BUF",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    }
+  ]
+}
