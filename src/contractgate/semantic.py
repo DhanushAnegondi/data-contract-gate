@@ -37,6 +37,7 @@ def semantic_diff(old: PriorVersion, new: PriorVersion, consumers: dict) -> list
         *_key(old.contract, new.contract),
         *_units(old, new, avro),
         *(_defaults(old.schema_text, new.schema_text) if avro else []),
+        *(_enum_symbols(old.schema_text, new.schema_text) if avro else []),
         *_promises(old.contract, new.contract),
         *_removed(old.contract, new.contract, consumers),
         *_mode(old.contract, new.contract),
@@ -153,6 +154,20 @@ def _defaults(old_text: str, new_text: str) -> Iterator[Raw]:
                 after[1],
                 f"{name} Avro default added, changed or removed",
             )
+
+
+def _enum_symbols(old_text: str, new_text: str) -> Iterator[Raw]:
+    def symbols(field: dict) -> set[str]:
+        kind = field["type"]
+        return (
+            set(kind["symbols"]) if isinstance(kind, dict) and kind.get("type") == "enum" else set()
+        )
+
+    old_fields, new_fields = _avro_fields(old_text), _avro_fields(new_text)
+    for name in sorted(old_fields.keys() & new_fields.keys()):
+        removed = sorted(symbols(old_fields[name]) - symbols(new_fields[name]))
+        if removed and symbols(new_fields[name]):
+            yield "S01", name, "backward", removed, None, f"{name} enum symbols removed: {removed}"
 
 
 def _slas(contract: dict) -> dict[str, dict]:

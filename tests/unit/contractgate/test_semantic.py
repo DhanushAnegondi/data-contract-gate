@@ -180,3 +180,28 @@ def test_consumers_are_base_union_head_additions():
 
 def test_lint_findings_affect_nobody():
     assert affected([finding("L02", None, cls="lint")], CONSUMERS, CONSUMERS) == []
+
+
+def enum_diff(old_symbols: list[str], new_symbols: list[str]) -> set[tuple]:
+    def with_enum(symbols: list[str]) -> str:
+        schema = copy.deepcopy(SCHEMA)
+        enum = {"type": "enum", "name": "Kind", "symbols": symbols, "default": "EDIT"}
+        schema["fields"].append({"name": "change_kind", "type": enum, "default": "EDIT"})
+        return json.dumps(schema)
+
+    findings = semantic_diff(
+        PriorVersion(1, "a" * 40, with_enum(old_symbols), OLD),
+        PriorVersion(2, "b" * 40, with_enum(new_symbols), OLD),
+        CONSUMERS,
+    )
+    return {(f.check, f.field, f.direction) for f in findings}
+
+
+def test_removed_enum_symbol_narrows_the_domain():
+    assert enum_diff(["EDIT", "NEW", "LOG"], ["EDIT", "NEW"]) == {
+        ("S01", "change_kind", "backward")
+    }
+
+
+def test_added_enum_symbol_is_safe():
+    assert enum_diff(["EDIT", "NEW"], ["EDIT", "NEW", "LOG"]) == set()

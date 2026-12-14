@@ -22,12 +22,29 @@ def test_sol_case_fails_only_against_v1_in_both_directions():
     assert fired(prior, head) == {("backward", 1, "f"), ("forward", 1, "f")}
 
 
-def test_enum_symbol_resolved_to_the_reader_default_is_breaking():
-    old = {"type": "enum", "name": "E", "symbols": ["A", "B", "C"], "default": "A"}
-    new = {**old, "symbols": ["A", "B"]}
-    assert fired(
-        [pv(1, record({"name": "e", "type": old}))], record({"name": "e", "type": new})
-    ) == {("backward", 1, "e")}
+KIND = {"type": "enum", "name": "Kind", "symbols": ["EDIT", "NEW", "LOG"], "default": "EDIT"}
+
+
+def kind(enum: dict) -> dict:
+    return record({"name": "change_kind", "type": enum, "default": "EDIT"})
+
+
+def test_enum_symbol_added_with_a_reader_default_is_documented_resolution():
+    added = {**KIND, "symbols": [*KIND["symbols"], "CATEGORIZE"]}
+    assert fired([pv(1, kind(KIND))], kind(added)) == set()
+
+
+def test_enum_symbol_removed_is_left_to_the_semantic_diff():
+    assert fired([pv(1, kind(KIND))], kind({**KIND, "symbols": ["EDIT", "NEW"]})) == set()
+
+
+def test_enum_symbol_added_without_a_reader_default_breaks_old_readers():
+    old = {k: v for k, v in KIND.items() if k != "default"}
+    new = {**old, "symbols": [*old["symbols"], "CATEGORIZE"]}
+    head = record({"name": "change_kind", "type": new})
+    assert fired([pv(1, record({"name": "change_kind", "type": old}))], head) == {
+        ("forward", 1, "change_kind")
+    }
 
 
 def test_new_union_branch_breaks_old_readers():

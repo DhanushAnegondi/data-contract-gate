@@ -64,6 +64,7 @@ def schema_fields(text: str, fmt: str) -> dict[str, object]:
 
 def _first_message(text: str) -> str:
     """Body of the first top-level message: the record the contract describes."""
+    # shortcut: counts every brace, a "}" in a comment or string ends early; use buf if one appears
     start = re.search(r"\bmessage\s+\w+\s*\{", text)
     if not start:
         raise ValueError("no message found")
