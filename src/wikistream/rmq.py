@@ -16,6 +16,7 @@ from pika.exceptions import (
 
 CONFIRM_TIMEOUT_S = 10
 FIRST_DELIVERY_S = 2.0
+CHUNK_DRAIN_S = 2.0
 LOST = (AMQPConnectionError, ConnectionClosed, StreamLostError)
 
 
@@ -111,9 +112,11 @@ class Stream:
 
     def tail_offset(self, stream: str) -> int:
         ch, inbox = self._open(stream, "last", 1000)
-        top, wait, deadline = -1, FIRST_DELIVERY_S, time.monotonic() + FIRST_DELIVERY_S + 1.0
+        top, wait, deadline = -1, FIRST_DELIVERY_S, float("inf")
         try:
             while time.monotonic() < deadline and (d := self._next(ch, inbox, wait)) is not None:
+                if top < 0:
+                    deadline = time.monotonic() + CHUNK_DRAIN_S
                 top, wait = max(top, d.offset), 0.2
                 ch.basic_ack(d.tag)
         finally:
