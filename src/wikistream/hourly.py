@@ -10,7 +10,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-MS_HOUR = 3_600_000
+from wikistream.landing import MS_HOUR
+
 FINAL_LAG_MS = 600_000
 LOOP_S = 60
 AGGREGATES = [

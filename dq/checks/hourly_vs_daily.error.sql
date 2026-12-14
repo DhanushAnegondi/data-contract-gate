@@ -27,17 +27,21 @@ event_watermark as (
     from landing_file as f
     inner join hourly_watermark as w on f.file_id <= w.value
 ),
+daily_due_after as (
+    select 176400000 as day_24h_plus_max_lateness_24h_plus_1h_ms
+),
 due_days_without_daily as (
     select distinct cast(h.hour at time zone 'UTC' as date) as day
     from wiki_hourly as h
     cross join event_watermark as e
+    cross join daily_due_after as due
     where not exists (
             select 1
             from wiki_daily as d
             where d.day = cast(h.hour at time zone 'UTC' as date)
         )
         and e.event_ms >= extract(epoch from cast(h.hour at time zone 'UTC' as date)) * 1000
-            + 176400000
+            + due.day_24h_plus_max_lateness_24h_plus_1h_ms
 ),
 daily as (
     select
