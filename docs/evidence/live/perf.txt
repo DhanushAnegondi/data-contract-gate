@@ -1,4 +1,4 @@
-$ echo machine: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs), $(nproc) logical cores, $(grep MemTotal /proc/meminfo | tr -s ' '); echo 'live validator latency: the run window after the catch-up backlog (validator caught up by 03:06:55Z) to the reconcile cut. It includes the producer batch wait and the broker hop, so it is an upper bound on the latency the validator adds.'; uv run python <scratch>/latency.py 2026-12-14T03:08:00+00:00 2026-12-14T05:22:12+00:00; echo latency_exit=$?
+$ echo machine: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs), $(nproc) logical cores, $(grep MemTotal /proc/meminfo | tr -s ' '); echo 'live validator latency: the run window after the catch-up backlog (validator caught up by 03:06:55Z) to the reconcile cut. It includes the producer batch wait and the broker hop, so it is an upper bound on the latency the validator adds.'; uv run python scripts/latency.py 2026-12-14T03:08:00+00:00 2026-12-14T05:22:12+00:00; echo latency_exit=$?
 at: 2026-12-14T05:26:54Z
 machine: AMD EPYC, 8 logical cores, MemTotal: 16371296 kB
 live validator latency: the run window after the catch-up backlog (validator caught up by 03:06:55Z) to the reconcile cut. It includes the producer batch wait and the broker hop, so it is an upper bound on the latency the validator adds.
@@ -7,7 +7,7 @@ latency_exit=1
 exit=0
 
 note: the attempt above failed on my placeholder path, not in the script; rerun below.
-$ time uv run python <scratch>/latency.py 2026-12-14T03:08:00+00:00 2026-12-14T05:22:12+00:00; echo latency_exit=$?
+$ time uv run python scripts/latency.py 2026-12-14T03:08:00+00:00 2026-12-14T05:22:12+00:00; echo latency_exit=$?
 at: 2026-12-14T05:26:58Z
 validator commits 7954 between 2026-12-14 03:08:00+00:00 and 2026-12-14 05:22:12+00:00, rc.raw offsets 15800..265370
 records matched 249571
