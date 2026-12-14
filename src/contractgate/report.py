@@ -68,4 +68,36 @@ def to_json(report: GateReport) -> str:
 
 
 def render(report: GateReport) -> str:
-    return ""
+    lines = [
+        MARKER,
+        f"## Contract gate: {report.outcome} (exit {report.exit})",
+        "",
+        f"base `{report.base_sha[:12]}` head `{report.head_sha[:12]}`, {report.duration_ms} ms",
+    ]
+    if report.findings:
+        lines += ["", "| check | contract | field | direction | vs version | class | message |"]
+        lines += ["|---|---|---|---|---|---|---|"]
+        lines += [
+            f"| {f.check} | {f.contract} | {f.field or ''} | {f.direction or ''} "
+            f"| {f.baseline_version or ''} | {f.failure_class} | {_cell(f.message)} |"
+            for f in report.findings
+        ]
+    if report.affected:
+        lines += ["", "Affected consumers:", "", "| consumer | owner | contact | fields | reason |"]
+        lines += ["|---|---|---|---|---|"]
+        lines += [
+            f"| {a['id']} | {a['owner']} | {a['contact']} | {', '.join(a['fields_hit'])} "
+            f"| {a['reason']} |"
+            for a in report.affected
+        ]
+    if report.outcome == "breaking":
+        lines += [
+            "",
+            "Required path: leave this version unchanged and publish a new major (v2) by "
+            "expand and contract (design section 7).",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")

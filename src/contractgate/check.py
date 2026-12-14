@@ -1,0 +1,220 @@
+import argparse
+import io
+import json
+import os
+import subprocess
+import tarfile
+import time
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import yaml
+
+from contractgate.buf import buf_breaking
+from contractgate.git import blob, git, require_full_clone
+from contractgate.history import prior_versions
+from contractgate.lint import ODCS_SCHEMA, custom, lint, schema_format
+from contractgate.registry import registry_check
+from contractgate.report import (
+    OUTCOMES,
+    STEPS,
+    Finding,
+    GateInfraError,
+    GateReport,
+    PriorVersion,
+    StepRun,
+    exit_code,
+    render,
+    to_json,
+)
+from contractgate.resolve import resolve
+from contractgate.semantic import affected, semantic_diff
+
+DEFAULT_REGISTRY = "http://localhost:8080/apis/ccompat/v7"
+DIRECTIONS = {
+    "NONE": set(),
+    "BACKWARD": {"backward"},
+    "FORWARD": {"forward"},
+    "FULL": {"backward", "forward"},
+}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="contractgate check")
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--base", required=True)
+    parser.add_argument("--head", required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--subject-prefix", default="gate-", help="throwaway registry subject prefix"
+    )
+    args = parser.parse_args(argv)
+    started, clock = datetime.now(UTC), time.monotonic()
+    steps: dict[str, int] = {}
+    shas = {"base": args.base, "head": args.head}
+    registry = os.environ.get("REGISTRY_URL", DEFAULT_REGISTRY)
+    try:
+        require_full_clone(args.repo)
+        shas = {k: git(args.repo, "rev-parse", f"{v}^{{commit}}").strip() for k, v in shas.items()}
+        findings, hit = _gate(
+            args.repo, shas["base"], shas["head"], (registry, args.subject_prefix), steps
+        )
+    except GateInfraError as e:
+        findings, hit = [Finding("INFRA", "", None, None, None, "infra", None, None, str(e))], []
+    code = exit_code(findings)
+    report = GateReport(
+        OUTCOMES[code],
+        code,
+        shas["base"],
+        shas["head"],
+        started.isoformat(),
+        int((time.monotonic() - clock) * 1000),
+        [StepRun(s, s in steps, steps.get(s, 0)) for s in STEPS],
+        findings,
+        hit,
+    )
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "gate-report.json").write_text(to_json(report))
+    (args.out / "gate-comment.md").write_text(render(report))
+    print(f"contractgate check: {report.outcome}, {len(findings)} findings, exit {code}")
+    return code
+
+
+@contextmanager
+def _step(steps: dict[str, int], name: str) -> Iterator[None]:
+    start = time.monotonic()
+    try:
+        yield
+    finally:
+        steps[name] = steps.get(name, 0) + int((time.monotonic() - start) * 1000)
+
+
+def _load(path: Path) -> dict:
+    return yaml.safe_load(path.read_text()) if path.exists() else {}
+
+
+def _gate(repo: Path, base: str, head: str, registry: tuple[str, str], steps: dict[str, int]):
+    with TemporaryDirectory() as tmp:
+        head_root = Path(tmp)
+        _export(repo, head, head_root)
+        dirs = sorted(
+            p.parent.relative_to(head_root) for p in head_root.glob("contracts/*/v*/contract.yaml")
+        )
+        changed = {
+            Path(*Path(name).parts[:3])
+            for name in git(
+                repo, "diff", "--name-only", f"{base}...{head}", "--", "contracts/"
+            ).split()
+            if len(Path(name).parts) >= 4
+        }
+        with _step(steps, "lint"):
+            findings = _lint_all(repo, base, head_root, dirs, changed)
+        if findings:
+            return findings, []
+        hit: list[dict] = []
+        for contract_dir in [d for d in dirs if d in changed]:
+            found, rows = _gate_contract(
+                repo, base, head, head_root / contract_dir, contract_dir, registry, steps
+            )
+            findings += found
+            hit += rows
+        return findings, hit
+
+
+def _export(repo: Path, ref: str, dest: Path) -> None:
+    done = subprocess.run(
+        ["git", "-C", str(repo), "archive", "--format=tar", ref, "--", "contracts"],
+        capture_output=True,
+    )
+    if done.returncode != 0:
+        raise GateInfraError(f"git archive {ref}: {done.stderr.decode().strip()}")
+    with tarfile.open(fileobj=io.BytesIO(done.stdout)) as tar:
+        tar.extractall(dest, filter="data")
+
+
+def _lint_all(
+    repo: Path, base: str, head_root: Path, dirs: list[Path], changed: set[Path]
+) -> list[Finding]:
+    odcs = json.loads(ODCS_SCHEMA.read_text())
+    findings = []
+    for contract_dir in dirs:
+        base_text = blob(repo, base, contract_dir / "contract.yaml")
+        base_contract = yaml.safe_load(base_text) if base_text is not None else None
+        findings += lint(head_root / contract_dir, odcs, base_contract)
+        if base_contract is not None and contract_dir in changed:
+            findings += _consumer_drop(repo, base, head_root, contract_dir)
+    return findings
+
+
+def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -> list[Finding]:
+    def at_base(name: str) -> str | None:
+        return blob(repo, base, contract_dir / name)
+
+    base_consumers = yaml.safe_load(at_base("consumers.yaml") or "{}") or {}
+    head_consumers = _load(head_root / contract_dir / "consumers.yaml")
+    head_ids = {c["id"] for c in head_consumers.get("consumers") or []}
+    kept = [c for c in base_consumers.get("consumers") or [] if c["id"] in head_ids]
+    if len(kept) == len(base_consumers.get("consumers") or []):
+        return []
+    schema_file = custom(_load(head_root / contract_dir / "contract.yaml"))["schemaFile"]
+    unchanged = (
+        kept == head_consumers.get("consumers")
+        and {k: v for k, v in base_consumers.items() if k != "consumers"}
+        == {k: v for k, v in head_consumers.items() if k != "consumers"}
+        and all(
+            at_base(n) == (head_root / contract_dir / n).read_text()
+            for n in ("contract.yaml", schema_file)
+        )
+    )
+    if unchanged:
+        return []
+    message = f"{contract_dir}: a PR that drops a consumer must change nothing else"
+    return [Finding("L12", str(contract_dir), None, None, None, "lint", None, None, message)]
+
+
+def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registry, steps):
+    contract = _load(head_dir / "contract.yaml")
+    props = custom(contract)
+    with _step(steps, "format"):
+        fmt = schema_format(contract)
+    with _step(steps, "history"):
+        prior = prior_versions(repo, base, contract_dir)
+    new = PriorVersion(len(prior) + 1, head, (head_dir / props["schemaFile"]).read_text(), contract)
+    mode = custom(prior[-1].contract)["compatibility"] if prior else props["compatibility"]
+    findings: list[Finding] = []
+    if prior and fmt == "avro":
+        url, prefix = registry
+        with _step(steps, "REG"):
+            findings += registry_check(
+                url, prefix + props["registrySubject"], mode, prior, new.schema_text
+            )
+        with _step(steps, "RES"):
+            findings += [
+                f for f in resolve(prior, new.schema_text) if _in_scope(f, mode, len(prior))
+            ]
+    if prior and fmt == "protobuf":
+        with _step(steps, "BUF"):
+            findings += buf_breaking(repo, contract_dir, prior, head_dir)
+    base_consumers = yaml.safe_load(blob(repo, base, contract_dir / "consumers.yaml") or "{}") or {}
+    with _step(steps, "semantic"):
+        seen: set[tuple] = set()
+        for version in reversed(prior):
+            for f in semantic_diff(version, new, base_consumers):
+                if (key := (f.check, f.field, f.direction, f.old, f.new)) not in seen:
+                    seen.add(key)
+                    findings.append(f)
+    findings = [replace(f, contract=contract["id"]) for f in findings]
+    with _step(steps, "affected"):
+        rows = affected(findings, base_consumers, _load(head_dir / "consumers.yaml"))
+    return findings, rows
+
+
+def _in_scope(finding: Finding, mode: str, latest: int) -> bool:
+    transitive = mode.endswith("_TRANSITIVE")
+    return finding.direction in DIRECTIONS[mode.removesuffix("_TRANSITIVE")] and (
+        transitive or finding.baseline_version == latest
+    )
