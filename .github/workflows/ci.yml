@@ -17,31 +17,35 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --locked
       # Makefile target: ruff check, ruff format --check, pytest tests/unit
       - run: make check
 
   integration:
     needs: check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --locked
       # Compose, not `services:`. docker/migrate.sh and the tests run `docker exec dcg-postgres`
       # and `docker compose`, the registry needs the `apicurio` database that
       # docker/postgres-init creates, and a service container can set neither a name nor a mount.
@@ -58,7 +62,7 @@ jobs:
 
   gate:
     needs: check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -69,7 +73,7 @@ jobs:
       OUT: ${{ github.workspace }}/gate-out
     services:
       # Throwaway registry, in-memory storage (Apicurio 3 default): the gate registers the prior
-      # versions itself (docs/design.md:199-200), so nothing needs to persist and no postgres is needed.
+      # versions itself (docs/design.md section 6), so nothing needs to persist and no postgres is needed.
       registry:
         image: quay.io/apicurio/apicurio-registry:3.4.0
         ports: ["8080:8080"]
@@ -79,11 +83,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0 # a shallow clone makes the gate exit 3 (docs/design.md:188)
+          persist-credentials: false
+          fetch-depth: 0 # a shallow clone makes the gate exit 3 (docs/design.md section 6)
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --locked
       - name: contract gate
         id: gate
         env:
@@ -97,11 +102,14 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ ! -f "$OUT/gate-comment.md" ] || cp "$OUT/gate-comment.md" "$GITHUB_STEP_SUMMARY"
       - name: explain (only with the ANTHROPIC_API_KEY secret)
+        # Advisory only: a failure here must not hide the gate comment or decide the job.
+        # The key reaches PR code on same-repo branches; only trusted writers push branches here.
         if: github.event_name == 'pull_request' && env.HAS_LLM_KEY == 'true' && hashFiles('gate-out/gate-report.json') != ''
+        continue-on-error: true
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          uv sync --frozen --extra llm
+          uv sync --locked --extra llm
           uv run python -m contractgate explain --report "$OUT/gate-report.json" --out "$OUT/explain.md"
       - name: PR comment
         # Fork PRs get a read-only token; they still have the job summary.
@@ -114,7 +122,7 @@ jobs:
           cat "$OUT/gate-comment.md" > "$OUT/body.md"
           [ ! -f "$OUT/explain.md" ] || { echo; cat "$OUT/explain.md"; } >> "$OUT/body.md"
           id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-            --jq '[.[] | select(.body | contains("<!-- contract-gate -->")) | .id][0] // empty' | head -n1)
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- contract-gate -->"))) | .id][0] // empty' | head -n1)
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$OUT/body.md" > /dev/null
           else
@@ -122,7 +130,7 @@ jobs:
           fi
       # The gate's exit code decides: 1 breaking, 2 lint, 3 infrastructure. No registration here:
       # git main is the registry of record and `make register` is run by hand against the live
-      # registry from a clean main (docs/design.md:227, ledger/decisions.md R1).
+      # registry from a clean main (docs/design.md section 6).
       - name: fail on the gate exit code
         env:
           CODE: ${{ steps.gate.outputs.code }}
@@ -132,7 +140,7 @@ jobs:
     # The one required status check: a skipped or cancelled job cannot pass it.
     if: always()
     needs: [check, integration, gate]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     env:
