@@ -77,9 +77,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     finally:
         stream.close()
     missing, both, extra, uncovered, counted = check(a, b, read, clean, dlq, commits)
+    rows = sorted(commits)
+    pairs = zip(rows, rows[1:], strict=False)
+    overlap = [(p[0], p[1], q[0], q[1]) for p, q in pairs if q[0] <= p[1]]
     print(
         f"reconcile [{a}, {b}): read {len(read)}, clean {len(clean)}, dlq {len(dlq)},"
         f" missing {missing[:10]}, both {both[:10]}, extra {extra[:10]},"
-        f" uncovered {uncovered[:10]}, ledger n_in {counted}"
+        f" uncovered {uncovered[:10]}, overlap {overlap[:10]}, ledger n_in {counted}"
     )
-    return 0 if not (missing or both or extra or uncovered) and counted == len(read) else 1
+    clean_run = not (missing or both or extra or uncovered or overlap)
+    return 0 if clean_run and counted == len(read) else 1

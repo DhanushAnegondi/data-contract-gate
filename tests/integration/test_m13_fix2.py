@@ -1,0 +1,350 @@
+import http.server
+import json
+import queue
+import subprocess
+import threading
+import time
+from contextlib import contextmanager
+from types import SimpleNamespace
+
+import psycopg
+import pytest
+from tests.integration import test_m13_flow as flow
+from tests.integration.test_m13_flow import (
+    ADMIN,
+    AMQP,
+    ROOT,
+    P,
+    fixture_lines,
+    produce,
+    read,
+    scalar,
+    slice_lines,
+    validate,
+)
+
+from wikistream import producer, reconcile, replay, validator, wire
+from wikistream.rmq import BrokerUnavailable, PublishNotConfirmed, Stream
+
+pytestmark = pytest.mark.integration
+env = flow.env
+MIGRATION = ROOT / "sql/migrations/0005_commit_bounds.sql"
+
+
+def db_of(env):
+    return env.dsn.rsplit("/", 1)[1]
+
+
+def no_sleep(monkeypatch):
+    monkeypatch.setattr(validator.time, "sleep", lambda s: None)
+
+
+def test_publish_to_a_missing_stream_raises_instead_of_a_silent_ack(env):
+    s = Stream(AMQP)
+    try:
+        with pytest.raises(PublishNotConfirmed):
+            s.publish_batch(f"{env.raw}-missing", [(b"x", {})])
+    finally:
+        s.close()
+
+
+def test_validator_exits_2_before_consuming_when_an_output_stream_is_missing(env, monkeypatch):
+    env.stream._conn.channel().queue_delete(env.dlq)
+
+    def run(*args, **kwargs):
+        raise AssertionError("consumed rc.raw with rc.dlq missing")
+
+    monkeypatch.setattr(validator, "run", run)
+    assert validator.main(["--contract", str(env.dir)]) == 2
+
+
+def test_a_connection_drop_while_waiting_for_confirms_raises_broker_unavailable_at_once(env):
+    s = Stream(AMQP)
+    s._on_confirm = lambda frame: None
+    threading.Timer(0.5, s._conn.close).start()
+    started = time.monotonic()
+    with pytest.raises(BrokerUnavailable):
+        s.publish_batch(env.raw, [(b"x", {})])
+    assert time.monotonic() - started < 3
+
+
+def test_validator_main_retries_publish_not_confirmed_as_transient(env, monkeypatch):
+    calls = []
+
+    def run(ctx, stream, conn, stop_after=None):
+        calls.append(1)
+        if len(calls) == 1:
+            raise PublishNotConfirmed("nack")
+        return validator.FENCED
+
+    monkeypatch.setattr(validator, "run", run)
+    no_sleep(monkeypatch)
+    assert validator.main(["--contract", str(env.dir)]) == validator.FENCED
+    assert len(calls) == 2
+
+
+def test_two_writers_with_overlapping_ranges_commit_only_the_first(env):
+    ctx = validator.context(env.dir)
+    first = validator.Pending(first=0, last=5, n_in=6, n_out=6)
+    stale = validator.Pending(first=3, last=8, n_in=6, n_out=6)
+    out = {}
+    with (
+        psycopg.connect(env.dsn, autocommit=True) as a,
+        psycopg.connect(env.dsn, autocommit=True) as b,
+    ):
+        with a.transaction():
+            assert validator._commit(a, ctx, first, None) is True
+            t = threading.Thread(
+                target=lambda: out.update(b=validator._commit(b, ctx, stale, None))
+            )
+            t.start()
+            t.join(1.0)
+        t.join(5)
+    assert out == {"b": False}
+    assert scalar(env, "select count(*) from ops.stream_commit") == 1
+
+
+def test_the_session_lock_is_taken_again_after_its_connection_dies(env, monkeypatch):
+    seen = []
+
+    def advisory_pids():
+        with psycopg.connect(ADMIN, autocommit=True) as c:
+            return [
+                r[0]
+                for r in c.execute(
+                    "select l.pid from pg_locks l join pg_database d on d.oid = l.database"
+                    " where l.locktype = 'advisory' and l.granted and d.datname = %s",
+                    (db_of(env),),
+                )
+            ]
+
+    def run(ctx, stream, conn, stop_after=None):
+        held = advisory_pids()
+        seen.append(len(held))
+        if len(seen) == 1:
+            with psycopg.connect(ADMIN, autocommit=True) as c:
+                c.execute("select pg_terminate_backend(%s)", (held[0],))
+            raise psycopg.OperationalError("postgres restarted")
+        return validator.FENCED
+
+    monkeypatch.setattr(validator, "run", run)
+    no_sleep(monkeypatch)
+    assert validator.main(["--contract", str(env.dir)]) == validator.FENCED
+    assert seen == [1, 1]
+
+
+def test_a_halt_pages_through_obskit_so_the_webhook_fires(env, monkeypatch):
+    got = []
+
+    class Hook(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Hook)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("ALERT_WEBHOOK_URL", f"http://127.0.0.1:{srv.server_port}/hook")
+    ctx = validator.context(env.dir)
+    pending = validator.Pending(first=0, last=599, n_in=600, n_out=600)
+    with psycopg.connect(env.dsn, autocommit=True) as c:
+        assert validator._commit(c, ctx, pending, (600, 500)) is True
+    srv.shutdown()
+    assert [(a["severity"], a["check_id"]) for a in got] == [("page", "maxViolationRate")]
+    assert scalar(env, "select count(*) from ops.alert where severity = 'page'") == 1
+
+
+class _Done(Exception): ...
+
+
+def fake_sse(monkeypatch, conns):
+    sent = []
+
+    @contextmanager
+    def stream(method, url, headers, timeout):
+        sent.append(headers.get("Last-Event-ID"))
+        if not conns:
+            raise _Done
+        script = conns.pop(0)
+
+        def lines():
+            for item in script:
+                if callable(item):
+                    item()
+                else:
+                    yield item
+
+        yield SimpleNamespace(iter_lines=lines)
+
+    monkeypatch.setattr(producer.httpx, "stream", stream)
+    monkeypatch.setenv("WIKI_SSE_URL", "http://sse.invalid/v2/stream/recentchange")
+    monkeypatch.setenv("WIKI_UA", "dcg-test")
+    monkeypatch.setattr(producer, "BATCH_WAIT_S", 60)
+    return sent
+
+
+def ids(lines):
+    return [json.loads(x)["meta"]["id"] for x in lines]
+
+
+def test_producer_keeps_last_event_id_across_reconnects_and_flushes_on_a_clean_close(
+    env, monkeypatch
+):
+    lines = fixture_lines(3)
+    sent = fake_sse(
+        monkeypatch,
+        [["id: A", "data: " + lines[0]], ["data: " + lines[1]], ["id: C", "data: " + lines[2]]],
+    )
+    with pytest.raises(_Done):
+        producer.main([])
+    assert sent == [None, "A", "A", "C"]
+    assert [d.headers["event_id"] for d in read(env, env.raw)] == ids(lines)
+
+
+def test_producer_keeps_writing_raw_through_a_postgres_drop_and_saves_later(env, monkeypatch):
+    lines = fixture_lines(3)
+
+    def drop():
+        with psycopg.connect(ADMIN, autocommit=True) as c:
+            c.execute(
+                "select pg_terminate_backend(pid) from pg_stat_activity"
+                " where datname = %s and pid <> pg_backend_pid()",
+                (db_of(env),),
+            )
+
+    monkeypatch.setattr(producer, "BATCH_MAX", 2)
+    fake_sse(
+        monkeypatch,
+        [
+            ["id: A", "data: {not json", drop, "data: " + lines[0]],
+            ["id: C", "data: " + lines[1], "data: " + lines[2]],
+        ],
+    )
+    with pytest.raises(_Done):
+        producer.main([])
+    assert [d.headers["event_id"] for d in read(env, env.raw)] == ids(lines)
+    assert scalar(env, "select count(*) from ops.dlq_index where rule_id = 'P01'") == 1
+    assert scalar(env, "select last_event_id from ops.producer_state") == "C"
+
+
+def slow_first_delivery(monkeypatch, s, delay_s):
+    real = s._open
+
+    def _open(stream, offset, prefetch):
+        ch, inbox = real(stream, offset, prefetch)
+        slow = queue.Queue()
+
+        def pump():
+            time.sleep(delay_s)
+            while True:
+                slow.put(inbox.get())
+
+        threading.Thread(target=pump, daemon=True).start()
+        return ch, slow
+
+    monkeypatch.setattr(s, "_open", _open)
+
+
+def test_tail_offset_and_offset_at_wait_out_a_slow_first_delivery(env, monkeypatch):
+    env.stream.publish_batch(env.raw, [(b"x", {}) for _ in range(3)])
+    s = Stream(AMQP)
+    slow_first_delivery(monkeypatch, s, 0.6)
+    try:
+        assert s.tail_offset(env.raw) == 3
+        assert s.offset_at(env.raw, 0) == 0
+    finally:
+        s.close()
+
+
+def test_reconcile_exits_1_on_overlapping_commit_rows(env, capsys):
+    produce(env, fixture_lines(10))
+    assert validate(env, 9) == 0
+    with psycopg.connect(env.dsn, autocommit=True) as c:
+        c.execute("delete from ops.stream_commit")
+        c.execute(
+            "insert into ops.stream_commit"
+            " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
+            " values ('validator', %(s)s, 0, 6, 5, 5, 0), ('validator', %(s)s, 4, 9, 5, 5, 0)",
+            {"s": env.raw},
+        )
+    assert reconcile.main(["--from", "0", "--to", "10"]) == 1
+    assert "overlap [(0, 6, 4, 9)]" in capsys.readouterr().out
+
+
+def test_discard_takes_producer_and_translator_rules(env):
+    with psycopg.connect(env.dsn, autocommit=True) as c:
+        c.execute(
+            "insert into ops.dlq_index"
+            " (dlq_key, stage, input_stream, rule_id, schema_id, failed_at)"
+            " values ('producer:sse:x', 'producer', 'sse', 'P01', 1, now()),"
+            " ('translator:rc.clean:7', 'translator', 'rc.clean', 'T01', 1, now())"
+        )
+    for rule in ("P01", "T01"):
+        args = ["--contract", str(env.dir), "--rule", rule, "--discard", "--note", "junk"]
+        assert replay.main(args) == 0
+    assert scalar(env, "select string_agg(triage, ',') from ops.dlq_index") == "discarded,discarded"
+
+
+def test_a_replayed_record_carries_event_id_when_its_raw_header_lacked_it(env):
+    lines = slice_lines()
+    raw, _ = producer.encode_events(lines, env.schema_id, wire.parse(env.schema), P)
+    body, headers = raw[10]
+    env.stream.publish_batch(
+        env.raw, [(body, {k: v for k, v in headers.items() if k != "event_id"})]
+    )
+    assert validate(env, 0) == 0
+    args = ["--contract", str(env.dir), "--rule", "R006", "--fix", "ts_ms_to_s"]
+    assert replay.main(args) == 0
+    assert [d.headers.get("event_id") for d in read(env, env.clean)] == ids(lines[10:])
+
+
+def test_replay_exits_3_when_postgres_is_unreachable(env, monkeypatch):
+    monkeypatch.setenv("PG_DSN", "postgresql://x:y@127.0.0.1:1/none?connect_timeout=2")
+    assert replay.main(["--contract", str(env.dir), "--rule", "R006"]) == 3
+
+
+BAD_ROWS = [(5, 4, 1, 1, 0), (0, 4, 0, 0, 0), (0, 4, 1, -1, 2), (0, 4, 1, 2, -1), (0, 4, 6, 6, 0)]
+
+
+@pytest.mark.parametrize("row", BAD_ROWS)
+def test_migration_0005_rejects_a_commit_row_outside_its_bounds(env, row):
+    with (
+        psycopg.connect(env.dsn, autocommit=True) as c,
+        pytest.raises(psycopg.errors.CheckViolation),
+    ):
+        c.execute(
+            "insert into ops.stream_commit"
+            " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
+            " values ('validator', 'rc.raw', %s, %s, %s, %s, %s)",
+            row,
+        )
+
+
+def test_migration_0005_indexes_the_fence_and_dcg_app_cannot_delete_from_ops(env):
+    with psycopg.connect(env.dsn, autocommit=True) as c:
+        assert (
+            c.execute(
+                "select count(*) from pg_indexes where schemaname = 'ops'"
+                " and indexdef like '%(consumer_id, stream, last_offset DESC)'"
+            ).fetchone()[0]
+            == 1
+        )
+        c.execute("set role dcg_app")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            c.execute("delete from ops.stream_commit")
+
+
+def test_migration_0005_runs_twice(env):
+    assert MIGRATION.exists()
+    for _ in range(2):
+        ran = subprocess.run(
+            ["docker", "exec", "-i", "dcg-postgres", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1"]
+            + ["-U", "dcg_admin", "-d", db_of(env), "-f", "-"],
+            input=MIGRATION.read_text(),
+            capture_output=True,
+            text=True,
+        )
+        assert ran.returncode == 0, ran.stderr

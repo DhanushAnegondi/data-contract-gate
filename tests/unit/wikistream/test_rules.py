@@ -95,3 +95,10 @@ def test_v2_produced_rules_read_event_ts_in_milliseconds_and_v1_stays_in_seconds
     stamps = [P - 1000, P + 300_000, P + 301_000, P - 86_400_000, P - 86_401_000]
     found = rules.evaluate([row(event_ts=t) for t in stamps], [P] * 5, v2)
     assert found == [None, None, "R007", None, "R008"]
+
+
+def test_a_nanosecond_timestamp_is_dead_lettered_not_raised():
+    huge = [row(timestamp=1_797_211_960_000_000_000), row(timestamp=-(1 << 62))]
+    produced = [r for r in rules.load_rules(CONTRACT) if r.id in ("R007", "R008")]
+    assert rules.evaluate(huge, [P, P], rules.load_rules(CONTRACT)) == ["R006", "R006"]
+    assert rules.evaluate(huge, [P, P], produced) == ["R007", "R008"]

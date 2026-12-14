@@ -9,9 +9,10 @@ from pathlib import Path
 
 import psycopg
 
+from obskit import Alert, alert
 from wikistream import rules as rules_mod
 from wikistream import wire
-from wikistream.rmq import BrokerUnavailable, Delivery, Stream
+from wikistream.rmq import BrokerUnavailable, Delivery, PublishNotConfirmed, Stream
 from wikistream.rules import Rule
 from wikistream.schemas import RegistryUnavailable, SchemaCache, UnknownSchemaId, load_contract
 
@@ -163,6 +164,10 @@ class Pending:
 def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> bool:
     try:
         with conn.transaction():
+            conn.execute(
+                "select pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (f"stream_commit:{CONSUMER}:{ctx.raw}",),
+            )
             cur = conn.execute(
                 "insert into ops.stream_commit"
                 " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
@@ -233,12 +238,15 @@ def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: i
         (ctx.contract, reason, window_in, window_dlq, at_offset),
     ).fetchone()
     if row is not None:
-        conn.execute(
-            "insert into ops.alert (at, source, check_id, severity, subject, owner, message,"
-            " dedup_key) values (now(), 'validator', 'maxViolationRate', 'page', %s, %s, %s, %s)"
-            " on conflict (dedup_key) do nothing",
-            (ctx.contract, ctx.owner, reason, f"halt:{ctx.contract}:{row[0]}"),
+        page = Alert(
+            "maxViolationRate",
+            ctx.contract,
+            "page",
+            ctx.owner,
+            reason,
+            f"halt:{ctx.contract}:{row[0]}",
         )
+        alert(conn, page, os.environ.get("ALERT_WEBHOOK_URL") or None)
 
 
 def _halted(conn, contract: str) -> bool:
@@ -353,20 +361,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (KeyError, OSError, ValueError) as e:
         print(f"validate: config: {e}")
         return 2
-    with psycopg.connect(dsn, autocommit=True) as lock_conn:
-        if not lock(lock_conn, ctx.raw):
-            print(f"validate: {CONSUMER} on {ctx.raw} already holds the advisory lock")
-            return FENCED
-        delay = 1
+    lock_conn, delay = None, 1
+    try:
         while True:
             try:
+                if lock_conn is None or lock_conn.closed:
+                    lock_conn = psycopg.connect(dsn, autocommit=True)
+                    if not lock(lock_conn, ctx.raw):
+                        print(f"validate: {CONSUMER} on {ctx.raw} already holds the advisory lock")
+                        return FENCED
+                lock_conn.execute("select 1")
                 with psycopg.connect(dsn, autocommit=True) as conn:
                     stream = Stream(url)
                     try:
+                        missing = [s for s in (ctx.clean, ctx.dlq) if not stream.exists(s)]
+                        if missing:
+                            print(f"validate: output streams missing: {missing}")
+                            return 2
                         code = run(ctx, stream, conn)
                     finally:
                         stream.close()
-            except (RegistryUnavailable, BrokerUnavailable, psycopg.OperationalError) as e:
+            except (
+                RegistryUnavailable,
+                BrokerUnavailable,
+                PublishNotConfirmed,
+                psycopg.OperationalError,
+            ) as e:
                 print(f"validate: transient {type(e).__name__}: {e}; retry in {delay} s")
                 time.sleep(delay)
                 delay = min(delay * 2, 60)
@@ -377,3 +397,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return FENCED
             if code == HALTED:
                 time.sleep(HALT_POLL_S)
+    finally:
+        if lock_conn is not None:
+            lock_conn.close()

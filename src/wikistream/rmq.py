@@ -6,9 +6,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pika
-from pika.exceptions import AMQPConnectionError, ConnectionClosed, StreamLostError
+from pika.exceptions import (
+    AMQPConnectionError,
+    ChannelClosedByBroker,
+    ConnectionClosed,
+    StreamLostError,
+)
 
 CONFIRM_TIMEOUT_S = 10
+FIRST_DELIVERY_S = 2.0
 LOST = (AMQPConnectionError, ConnectionClosed, StreamLostError)
 
 
@@ -28,13 +34,13 @@ class Delivery:
 
 class Stream:
     def __init__(self, url: str) -> None:
+        self._done = threading.Condition()
         try:
-            self._conn = pika.Connection(pika.URLParameters(url))
+            self._conn = pika.Connection(pika.URLParameters(url), on_close_callback=self._on_close)
         except LOST as e:
             raise BrokerUnavailable(str(e)) from e
         self._publisher = None
         self._consumer = None
-        self._done = threading.Condition()
         self._outstanding: set[int] = set()
         self._sent = 0
         self._nacked = False
@@ -51,6 +57,17 @@ class Stream:
             },
         )
         ch.close()
+
+    def exists(self, stream: str) -> bool:
+        ch = self._conn.channel()
+        try:
+            ch.queue_declare(stream, passive=True)
+        except ChannelClosedByBroker as e:
+            if e.reply_code == 404:
+                return False
+            raise
+        ch.close()
+        return True
 
     def _open(self, stream, offset, prefetch):
         ch = self._conn.channel()
@@ -91,10 +108,10 @@ class Stream:
 
     def tail_offset(self, stream: str) -> int:
         ch, inbox = self._open(stream, "last", 1000)
-        top, deadline = -1, time.monotonic() + 1.0
+        top, wait, deadline = -1, FIRST_DELIVERY_S, time.monotonic() + FIRST_DELIVERY_S + 1.0
         try:
-            while time.monotonic() < deadline and (d := self._next(ch, inbox, 0.2)) is not None:
-                top = max(top, d.offset)
+            while time.monotonic() < deadline and (d := self._next(ch, inbox, wait)) is not None:
+                top, wait = max(top, d.offset), 0.2
                 ch.basic_ack(d.tag)
         finally:
             ch.close()
@@ -103,7 +120,7 @@ class Stream:
     def offset_at(self, stream: str, ts_s: float) -> int:
         ch, inbox = self._open(stream, datetime.fromtimestamp(int(ts_s), UTC), 1)
         try:
-            d = self._next(ch, inbox, 0.5)
+            d = self._next(ch, inbox, FIRST_DELIVERY_S)
         finally:
             ch.close()
         return d.offset if d is not None else self.tail_offset(stream)
@@ -140,6 +157,15 @@ class Stream:
                 self._outstanding.discard(m.delivery_tag)
             self._done.notify_all()
 
+    def _on_return(self, _ch, _method, _props, _body) -> None:
+        with self._done:
+            self._nacked = True
+            self._done.notify_all()
+
+    def _on_close(self, _conn, _reason) -> None:
+        with self._done:
+            self._done.notify_all()
+
     def publish_batch(
         self, stream: str, messages: Sequence[tuple[bytes, dict[str, object]]]
     ) -> None:
@@ -148,6 +174,7 @@ class Stream:
         try:
             if self._publisher is None:
                 self._publisher = self._conn.channel()
+                self._publisher.add_on_return_callback(self._on_return)
                 self._publisher.confirm_delivery(self._on_confirm)
             with self._done:
                 self._outstanding.update(range(self._sent + 1, self._sent + len(messages) + 1))
@@ -155,18 +182,23 @@ class Stream:
                 self._nacked = False
             for body, headers in messages:
                 self._publisher.basic_publish(
-                    "", stream, body, pika.BasicProperties(headers=headers)
+                    "", stream, body, pika.BasicProperties(headers=headers), mandatory=True
                 )
         except LOST as e:
             raise BrokerUnavailable(str(e)) from e
         with self._done:
             confirmed = self._done.wait_for(
-                lambda: not self._outstanding or self._nacked, CONFIRM_TIMEOUT_S
+                lambda: not self._outstanding or self._nacked or self._conn.is_closed,
+                CONFIRM_TIMEOUT_S,
             )
             nacked, self._nacked = self._nacked, False
             self._outstanding.clear()
+        if self._conn.is_closed:
+            raise BrokerUnavailable(f"{stream}: connection closed before {len(messages)} confirms")
         if nacked or not confirmed:
-            raise PublishNotConfirmed(f"{stream}: {len(messages)} messages, nack={nacked}")
+            raise PublishNotConfirmed(
+                f"{stream}: {len(messages)} messages, nacked or returned={nacked}"
+            )
 
     def ack(self, tag: int) -> None:
         self._consumer.basic_ack(tag, multiple=True)

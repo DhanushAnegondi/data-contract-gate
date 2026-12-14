@@ -4,6 +4,7 @@ import json
 import os
 import time
 from collections.abc import Iterable, Sequence
+from itertools import chain
 from pathlib import Path
 
 import httpx
@@ -115,35 +116,49 @@ def main(argv: Sequence[str] | None = None) -> int:
     raw_stream, _, dlq = props["streams"]
     parsed = wire.parse(schema)
     stream = Stream(os.environ["RABBITMQ_URL"])
-    with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
-        row = conn.execute(
-            "select last_event_id from ops.producer_state where source = 'recentchange'"
-        ).fetchone()
-        last_id = row[0] if row else None
-        while True:
-            headers = {"User-Agent": ua, "Accept": "text/event-stream"}
-            if last_id:
-                headers["Last-Event-ID"] = last_id
-            lines, sse_id, started, saved = [], None, time.monotonic(), time.monotonic()
-            try:
-                with httpx.stream("GET", url, headers=headers, timeout=60) as r:
-                    for line in r.iter_lines():
-                        if line.startswith("id: "):
-                            sse_id = line[4:]
-                        elif line.startswith("data: "):
-                            lines.append(line[6:])
-                        if lines and (
-                            len(lines) >= BATCH_MAX or time.monotonic() - started >= BATCH_WAIT_S
-                        ):
-                            good, dead = encode_events(
-                                lines, schema_id, parsed, int(time.time() * 1000)
-                            )
-                            stream.publish_batch(dlq, dead)
-                            stream.publish_batch(raw_stream, good)
-                            last_id, lines, started = sse_id, [], time.monotonic()
-                            if dead or time.monotonic() - saved >= STATE_EVERY_S:
-                                _save(conn, dead, last_id)
-                                saved = time.monotonic()
-            except httpx.HTTPError as e:
-                print(f"produce: SSE cut ({type(e).__name__}); resume from {last_id}")
-                time.sleep(1)
+    dsn = os.environ["PG_DSN"]
+    conn = psycopg.connect(dsn, autocommit=True)
+    row = conn.execute(
+        "select last_event_id from ops.producer_state where source = 'recentchange'"
+    ).fetchone()
+    last_id = row[0] if row else None
+    unsaved: list[Message] = []
+    saved = time.monotonic()
+    while True:
+        headers = {"User-Agent": ua, "Accept": "text/event-stream"}
+        if last_id:
+            headers["Last-Event-ID"] = last_id
+        lines, sse_id, started = [], None, time.monotonic()
+        try:
+            with httpx.stream("GET", url, headers=headers, timeout=60) as r:
+                for line in chain(r.iter_lines(), [None]):
+                    if line and line.startswith("id: "):
+                        sse_id = line[4:]
+                    elif line and line.startswith("data: "):
+                        lines.append(line[6:])
+                    if lines and (
+                        line is None
+                        or len(lines) >= BATCH_MAX
+                        or time.monotonic() - started >= BATCH_WAIT_S
+                    ):
+                        good, dead = encode_events(
+                            lines, schema_id, parsed, int(time.time() * 1000)
+                        )
+                        stream.publish_batch(dlq, dead)
+                        stream.publish_batch(raw_stream, good)
+                        last_id, lines, started = sse_id or last_id, [], time.monotonic()
+                        unsaved += dead
+                        if unsaved or time.monotonic() - saved >= STATE_EVERY_S:
+                            try:
+                                if conn.closed:
+                                    conn = psycopg.connect(dsn, autocommit=True)
+                                _save(conn, unsaved, last_id)
+                                unsaved = []
+                            except psycopg.OperationalError as e:
+                                print(
+                                    f"produce: postgres down ({type(e).__name__}); rc.raw goes on"
+                                )
+                            saved = time.monotonic()
+        except httpx.HTTPError as e:
+            print(f"produce: SSE cut ({type(e).__name__}); resume from {last_id}")
+            time.sleep(1)
