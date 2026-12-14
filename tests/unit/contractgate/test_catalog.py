@@ -1,4 +1,5 @@
 import json
+import os
 
 import yaml
 from gate_helpers import mini_files
@@ -73,9 +74,23 @@ def test_a_case_that_crashes_check_is_an_error_not_an_abort(tmp_path, monkeypatc
 
     monkeypatch.setattr("contractgate.catalog.check_main", crash)
     cases, out = tmp_path / "cases", tmp_path / "out"
-    write_case(
-        cases, "m12-crash", "safe", None, [mini_files("m12-cat", [A])], mini_files("m12-cat", [A])
-    )
+    optional = {"name": "b", "type": ["null", "string"], "default": None}
+    head = mini_files("m12-cat", [A, optional])
+    write_case(cases, "m12-crash", "safe", None, [mini_files("m12-cat", [A])], head)
     assert main([str(cases), "--out", str(out)]) == 1
     row = json.loads((out / "score.json").read_text())["cases"][0]
     assert (row["predicted"], row["exit"]) == ("error", None)
+
+
+def test_same_size_edit_with_preserved_mtime_is_committed(tmp_path):
+    cases, out = tmp_path / "cases", tmp_path / "out"
+    v1 = mini_files("m12-cat", [A])
+    head = dict(
+        v1, **{"contract.yaml": v1["contract.yaml"].replace("status: active", "status: ACTIVE")}
+    )
+    write_case(cases, "m12-mtime", "safe", None, [v1], head)
+    for path in (cases / "m12-mtime").rglob("*.yaml"):
+        os.utime(path, (1_700_000_000, 1_700_000_000))
+    assert main([str(cases), "--out", str(out)]) == 0
+    row = json.loads((out / "score.json").read_text())["cases"][0]
+    assert (row["predicted"], row["exit"]) == ("safe", 0)

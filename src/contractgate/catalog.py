@@ -81,7 +81,8 @@ def _build_repo(case_dir: Path, repo: Path) -> tuple[str, str]:
 
 def _commit(repo: Path, source: Path, target: Path, shared_consumers: Path) -> None:
     shutil.rmtree(target, ignore_errors=True)
-    shutil.copytree(source, target)
+    # copy2 keeps the source mtime: a same-size edit then looks unchanged to git's stat cache
+    shutil.copytree(source, target, copy_function=shutil.copy)
     if shared_consumers.exists() and not (target / "consumers.yaml").exists():
         shutil.copy(shared_consumers, target / "consumers.yaml")
     git(repo, "add", "-A")
