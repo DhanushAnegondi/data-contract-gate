@@ -4,7 +4,11 @@ APP := $(COMPOSE) --profile app run --rm --no-deps validator python -m wikistrea
 
 up:
 	$(COMPOSE) up -d --wait
-	$(COMPOSE) --profile app run --build --rm --no-deps validator python -m wikistream streams
+	$(COMPOSE) --profile app build validator
+	$(COMPOSE) --profile app run --rm --no-deps validator python -m wikistream streams
+
+run:
+	$(COMPOSE) --profile app up -d --build producer validator lander hourly
 
 down:
 	$(COMPOSE) down
@@ -44,4 +48,4 @@ drill:
 demo:
 	@echo "demo: not built"
 
-.PHONY: up down ps logs migrate check test-int register daily drill demo
+.PHONY: up run down ps logs migrate check test-int register daily drill demo

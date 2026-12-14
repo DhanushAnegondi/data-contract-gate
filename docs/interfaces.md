@@ -86,7 +86,7 @@ commit it reads from offset 0.
 | `REGISTRY_URL` | producer, validator, replay, translator, contractgate | `http://registry:8080/apis/ccompat/v7` [A2.1] |
 | `SCHEMA_CACHE_DIR` | producer, validator, replay, translator, lander | `/var/lib/dcg/schemas` (one `{id}.avsc` per schema id) |
 | `CONTRACTS_DIR` | all | `contracts` |
-| `LANDING_DIR` | lander, hourly, daily | `/data/landing` |
+| `LANDING_DIR` | lander, hourly, daily | `/data/landing`; `ops.landing_file.path` is relative to it, each reader joins its own |
 | `LANDER_STREAM` | lander | `rc.clean` or `rc.v2.clean` |
 | `DCG_EDITOR_SALT` | lander | secret, >= 16 bytes, from `.env` (git-ignored) |
 | `WIKI_SSE_URL` | producer | `https://stream.wikimedia.org/v2/stream/recentchange` [wm-1] |
@@ -95,6 +95,8 @@ commit it reads from offset 0.
 | `DQ_CHECKS_DIR` | dqkit | `dq/checks`; default for `--checks-dir`, one of the two is required |
 | `DQ_SEARCH_PATH` | dqkit | optional, comma list of schemas (spaces removed); sets the session `search_path` |
 | `ANTHROPIC_API_KEY` | explain | optional [cl-4]; unset = explain skips |
+
+Host services start as `.venv/bin/python -m wikistream ...` or are stopped by the child PID: `uv run` does not forward SIGTERM to its Python child.
 
 Tunables are constants in code, not env (one value each): batch 1,000 / 10 ms, idle tick 10 ms, prefetch 2,000,
 commit 1 s / 10,000, lander flush 60 s / 50,000, hourly loop 60 s. The lander prefetch equals its flush size (50,000). Breaker and lateness values come from the contract
