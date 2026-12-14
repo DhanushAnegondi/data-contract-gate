@@ -1,6 +1,8 @@
 import dataclasses
 import os
+import threading
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,13 +13,16 @@ from tests.fakes import FakeStream
 from tests.spark.dataset import CACHE, F1, F2, F3, F4, H1, H2, H3, READER, SALT, publish, rec
 
 from wikistream import hourly, lander, landing
+from wikistream.rmq import Delivery
 
 pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
 ADMIN = os.environ.get("PG_ADMIN_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg")
-DESIGN = (ROOT / "docs/design.md").read_text()
-DDL = DESIGN[DESIGN.index("```sql", DESIGN.index("## 9.")) + 6 :].split("```")[0]
+MIGRATIONS = [
+    (ROOT / "sql/migrations" / name).read_text()
+    for name in ("0002_ops.sql", "0003_mart.sql", "0004_sparse_offsets.sql")
+]
 MART = (
     "select wiki, extract(epoch from hour)::bigint, events, edits, new_pages, bot_events,"
     " distinct_editors, bytes_delta, final, revision from mart.wiki_hourly order by hour, wiki"
@@ -34,7 +39,9 @@ def env(tmp_path, monkeypatch):
         c.execute(sql.SQL("create database {}").format(sql.Identifier(db)))
     dsn = ADMIN.rsplit("/", 1)[0] + "/" + db
     with psycopg.connect(dsn, autocommit=True) as c:
-        c.execute(DDL)
+        c.execute("create schema ops; create schema mart")
+        for migration in MIGRATIONS:
+            c.execute(migration)
     monkeypatch.setenv("PG_DSN", dsn)
     stream = FakeStream()
     ctx = lander.Context("rc.clean", CACHE, READER, tmp_path / "land", SALT.encode())
@@ -162,13 +169,15 @@ def test_commit_writes_metrics_and_replay_rows_stay_out_of_max_produced(env):
     ).fetchall() == [(0, 4, 5, 5, 0), (5, 7, 3, 3, 0)]
 
 
-def test_a_stale_writer_is_fenced_and_leaves_no_manifest_rows(env, monkeypatch):
+@pytest.mark.parametrize(("first", "last"), [(1, 4), (-5, 0)])
+def test_a_stale_writer_is_fenced_and_leaves_no_manifest_rows(env, monkeypatch, first, last):
     publish(env.stream, "rc.clean", F1)
     real = landing.write_files
 
     def rival_commits_first(*args, **kwargs):
         env.conn.execute(
-            "insert into ops.stream_commit values ('lander', 'rc.clean', 1, 4, 4, 4, 0, now())"
+            "insert into ops.stream_commit values ('lander', 'rc.clean', %s, %s, 1, 1, 0, now())",
+            (first, last),
         )
         return real(*args, **kwargs)
 
@@ -222,3 +231,94 @@ def test_one_skewed_event_cannot_close_an_hour_early(env):
     land(env, skew, produced=(H1 + 60) * 1000)
     assert hourly.main(["--once"]) == 0
     assert {r[8] for r in mart(env)} == {False}
+
+
+class SparseStream(FakeStream):
+    ids = [0, 1, 2, 4, 5, 7, 8, 9]
+
+    def consume(self, stream, offset, prefetch, idle_s):
+        for i, (body, headers) in enumerate(self.logs[stream]):
+            if self.ids[i] >= offset:
+                yield Delivery(self.ids[i], body, dict(headers), self.ids[i] + 1)
+        while True:
+            yield None
+
+
+class QosStream(FakeStream):
+    acked_to = 0
+
+    def consume(self, stream, offset, prefetch, idle_s):
+        sent, ticks = offset, 0
+        while True:
+            if sent < self.tail_offset(stream) and sent - self.acked_to < prefetch:
+                yield self._at(stream, sent)
+                sent += 1
+            else:
+                ticks += 1
+                assert ticks < 1000, (
+                    f"stalled with {sent - self.acked_to} unacked, prefetch {prefetch}"
+                )
+                yield None
+
+    def ack(self, tag):
+        self.acked_to = tag
+
+
+def test_sparse_stream_offsets_are_committed_as_delivered(env):
+    stream = SparseStream()
+    publish(stream, "rc.clean", F1)
+    assert lander.run(env.ctx, stream, env.conn, stop_after=5) == 0
+    publish(stream, "rc.clean", F2)
+    assert lander.run(env.ctx, stream, env.conn, stop_after=9) == 0
+    assert env.conn.execute(
+        "select first_offset, last_offset, n_in, n_out from ops.stream_commit order by first_offset"
+    ).fetchall() == [(0, 5, 5, 5), (7, 9, 3, 3)]
+
+
+def test_the_lander_flushes_before_its_own_prefetch_can_stall_it(env):
+    stream = QosStream()
+    items = [(rec(f"p{i}", "enwiki", "edit", "u", H1 + i % 3000), 1000 + i) for i in range(3000)]
+    publish(stream, "rc.clean", items)
+    big = dataclasses.replace(env.ctx, flush_max=3000)
+    assert lander.run(big, stream, env.conn, stop_after=2999) == 0
+    assert env.conn.execute("select sum(rows) from ops.landing_file").fetchone()[0] == 3000
+
+
+def test_hourly_waits_for_an_in_flight_manifest_commit(env):
+    file = landing.LandedFile(
+        Path("/x/p.parquet"), 10, 10, datetime(2026, 12, 14, 1, tzinfo=UTC), 1, H1 * 1000, H1 * 1000
+    )
+    flush = lander.Flush(10, 10, 1, 1, [file], [{"editor_key": None}], 0)
+    seen = []
+    with (
+        psycopg.connect(env.dsn, autocommit=True) as a,
+        psycopg.connect(env.dsn, autocommit=True) as b,
+    ):
+        with a.transaction():
+            assert lander.commit(a, env.ctx, flush)
+            reader = threading.Thread(target=lambda: seen.append(hourly.manifest_state(b)))
+            reader.start()
+            reader.join(0.5)
+            assert reader.is_alive()
+        reader.join(5)
+    assert seen[0][0] == 1
+
+
+def test_a_rebuild_of_an_hour_with_no_manifest_rows_keeps_the_mart_rows(env):
+    land(env, F1)
+    assert hourly.main(["--once"]) == 0
+    env.conn.execute("delete from ops.landing_file")
+    assert (
+        hourly.main(
+            ["--once", "--rebuild", "--from-hour", "2026-12-14T01", "--to-hour", "2026-12-14T01"]
+        )
+        == 0
+    )
+    assert len(mart(env)) == 2
+
+
+def test_a_replay_file_with_an_old_produced_time_does_not_lower_the_watermark(env):
+    land(env, F1)
+    before = hourly.manifest_state(env.conn)[1]
+    land(env, F2, replay=1, produced=1000)
+    assert hourly.manifest_state(env.conn)[1] == before

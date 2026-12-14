@@ -79,11 +79,14 @@ def load_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--max-file-id", required=True, type=int)
     args = parser.parse_args(argv)
     parts = sorted(args.input.glob("*.parquet"))
-    if not parts:
-        print(f"load-daily: no parquet files in {args.input}")
+    if not parts or not (args.input / "_SUCCESS").exists():
+        print(f"load-daily: {args.input} has no parquet files or no _SUCCESS marker")
         return 2
     rows = pq.read_table(parts, partitioning=None).to_pylist()
-    if rows and set(rows[0]) != COLUMNS:
+    if not rows:
+        print(f"load-daily: {args.input} holds no rows")
+        return 2
+    if set(rows[0]) != COLUMNS:
         print(f"load-daily: columns {sorted(rows[0])} are not {sorted(COLUMNS)}")
         return 2
     with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:

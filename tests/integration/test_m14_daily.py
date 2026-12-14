@@ -31,8 +31,10 @@ from wikistream import daily_load, hourly, lander
 pytestmark = pytest.mark.integration
 
 ADMIN = os.environ.get("PG_ADMIN_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg")
-DESIGN = (ROOT / "docs/design.md").read_text()
-DDL = DESIGN[DESIGN.index("```sql", DESIGN.index("## 9.")) + 6 :].split("```")[0]
+MIGRATIONS = [
+    (ROOT / "sql/migrations" / name).read_text()
+    for name in ("0002_ops.sql", "0003_mart.sql", "0004_sparse_offsets.sql")
+]
 DAILY = (
     "select wiki, events, edits, new_pages, bot_events, distinct_editors, bytes_delta, revision"
     " from mart.wiki_daily where day = %s order by wiki"
@@ -57,7 +59,9 @@ def env(monkeypatch):
         c.execute(sql.SQL("create database {}").format(sql.Identifier(db)))
     dsn = ADMIN.rsplit("/", 1)[0] + "/" + db
     with psycopg.connect(dsn, autocommit=True) as c:
-        c.execute(DDL)
+        c.execute("create schema ops; create schema mart")
+        for migration in MIGRATIONS:
+            c.execute(migration)
     monkeypatch.setenv("PG_DSN", dsn)
     root = ROOT / "data/landing" / f"m14_{tag}"
     ctx = lander.Context("rc.clean", CACHE, READER, root, SALT.encode())
@@ -118,38 +122,42 @@ def test_daily_through_spark_equals_the_hand_counts_and_agrees_with_hourly(env):
     )
 
 
-def test_load_restates_changed_values_with_a_revision_and_drops_absent_wikis(env, tmp_path):
-    def write(rows):
-        out = tmp_path / f"out{len(list(tmp_path.iterdir()))}"
-        out.mkdir()
-        cols = [
-            "wiki",
-            "events",
-            "edits",
-            "new_pages",
-            "bot_events",
-            "distinct_editors",
-            "bytes_delta",
-        ]
-        pq.write_table(
-            pa.Table.from_pylist(
-                rows, pa.schema([(c, pa.string() if c == "wiki" else pa.int64()) for c in cols])
-            ),
-            out / "part-0.parquet",
-        )
-        return out
+COLS = ["wiki", "events", "edits", "new_pages", "bot_events", "distinct_editors", "bytes_delta"]
+ROW = {
+    "events": 3,
+    "edits": 2,
+    "new_pages": 1,
+    "bot_events": 0,
+    "distinct_editors": 2,
+    "bytes_delta": 9,
+}
 
-    row = {
-        "events": 3,
-        "edits": 2,
-        "new_pages": 1,
-        "bot_events": 0,
-        "distinct_editors": 2,
-        "bytes_delta": 9,
-    }
-    first = write([{"wiki": "aawiki", **row}, {"wiki": "bbwiki", **row}])
-    assert daily_load.load_main(["--day", DAY, "--input", str(first), "--max-file-id", "4"]) == 0
-    second = write([{"wiki": "aawiki", **row, "events": 4}])
-    assert daily_load.load_main(["--day", DAY, "--input", str(second), "--max-file-id", "6"]) == 0
+
+def write_out(root, name, rows, success=True):
+    out = root / name
+    out.mkdir()
+    schema = pa.schema([(c, pa.string() if c == "wiki" else pa.int64()) for c in COLS])
+    pq.write_table(pa.Table.from_pylist(rows, schema), out / "part-0.parquet")
+    if success:
+        (out / "_SUCCESS").touch()
+    return out
+
+
+def load(out, n):
+    return daily_load.load_main(["--day", DAY, "--input", str(out), "--max-file-id", str(n)])
+
+
+def test_load_restates_changed_values_with_a_revision_and_drops_absent_wikis(env, tmp_path):
+    first = write_out(tmp_path, "a", [{"wiki": "aawiki", **ROW}, {"wiki": "bbwiki", **ROW}])
+    assert load(first, 4) == 0
+    second = write_out(tmp_path, "b", [{"wiki": "aawiki", **ROW, "events": 4}])
+    assert load(second, 6) == 0
     assert env.conn.execute(DAILY, (DAY,)).fetchall() == [("aawiki", 4, 2, 1, 0, 2, 9, 2)]
     assert env.conn.execute("select max_file_id from mart.wiki_daily").fetchone() == (6,)
+
+
+def test_load_refuses_a_directory_without_success_or_without_rows(env, tmp_path):
+    assert load(write_out(tmp_path, "a", [{"wiki": "aawiki", **ROW}]), 4) == 0
+    assert load(write_out(tmp_path, "b", [{"wiki": "aawiki", **ROW, "events": 9}], False), 5) == 2
+    assert load(write_out(tmp_path, "c", []), 5) == 2
+    assert env.conn.execute(DAILY, (DAY,)).fetchall() == [("aawiki", 3, 2, 1, 0, 2, 9, 1)]

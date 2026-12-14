@@ -65,10 +65,12 @@ def hourly_rows(table: pa.Table) -> list[dict]:
 
 
 def manifest_state(conn) -> tuple[int, int]:
-    return conn.execute(
-        "select coalesce(max(file_id), 0),"
-        " coalesce(max(least(max_event_ms, max_produced_at_ms)), 0) from ops.landing_file"
-    ).fetchone()
+    with conn.transaction():
+        conn.execute("select pg_advisory_xact_lock(hashtext('ops.landing_file'))")
+        return conn.execute(
+            "select coalesce(max(file_id), 0),"
+            " coalesce(max(least(max_event_ms, max_produced_at_ms)), 0) from ops.landing_file"
+        ).fetchone()
 
 
 def _ms(hour: datetime) -> int:
@@ -101,7 +103,9 @@ def run_once(conn, hours: Sequence[datetime] | None = None) -> int:
                 (hour, top),
             )
         ]
-        rows = hourly_rows(pq.read_table(paths, partitioning=None)) if paths else []
+        if not paths:
+            continue
+        rows = hourly_rows(pq.read_table(paths, partitioning=None))
         plan.append((hour, is_final(_ms(hour), watermark), rows))
     with conn.transaction():
         for hour, final, rows in plan:
