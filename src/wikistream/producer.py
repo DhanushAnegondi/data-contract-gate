@@ -15,6 +15,8 @@ from wikistream.rmq import Stream
 from wikistream.schemas import SchemaCache, load_contract, v1_dir
 
 BATCH_MAX, BATCH_WAIT_S, STATE_EVERY_S = 100, 0.1, 1.0
+UNSAVED_MAX = 100_000
+PG_CONNECT_TIMEOUT_S = 5
 Message = tuple[bytes, dict[str, object]]
 
 
@@ -117,13 +119,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parsed = wire.parse(schema)
     stream = Stream(os.environ["RABBITMQ_URL"])
     dsn = os.environ["PG_DSN"]
-    conn = psycopg.connect(dsn, autocommit=True)
+    conn = psycopg.connect(dsn, autocommit=True, connect_timeout=PG_CONNECT_TIMEOUT_S)
     row = conn.execute(
         "select last_event_id from ops.producer_state where source = 'recentchange'"
     ).fetchone()
     last_id = row[0] if row else None
     unsaved: list[Message] = []
-    saved = time.monotonic()
+    saved, dirty = time.monotonic(), False
     while True:
         headers = {"User-Agent": ua, "Accept": "text/event-stream"}
         if last_id:
@@ -148,17 +150,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                         stream.publish_batch(raw_stream, good)
                         last_id, lines, started = sse_id or last_id, [], time.monotonic()
                         unsaved += dead
-                        if unsaved or time.monotonic() - saved >= STATE_EVERY_S:
-                            try:
-                                if conn.closed:
-                                    conn = psycopg.connect(dsn, autocommit=True)
-                                _save(conn, unsaved, last_id)
-                                unsaved = []
-                            except psycopg.OperationalError as e:
-                                print(
-                                    f"produce: postgres down ({type(e).__name__}); rc.raw goes on"
+                        if len(unsaved) > UNSAVED_MAX:
+                            lost = len(unsaved) - UNSAVED_MAX
+                            unsaved = unsaved[lost:]
+                            print(
+                                f"produce: WARN dropped {lost} unsaved dead letters, postgres down"
+                            )
+                        dirty = True
+                    if dirty and (line is None or time.monotonic() - saved >= STATE_EVERY_S):
+                        try:
+                            if conn.closed:
+                                conn = psycopg.connect(
+                                    dsn, autocommit=True, connect_timeout=PG_CONNECT_TIMEOUT_S
                                 )
-                            saved = time.monotonic()
+                            _save(conn, unsaved, last_id)
+                            unsaved, dirty = [], False
+                        except psycopg.OperationalError as e:
+                            print(f"produce: postgres down ({type(e).__name__}); rc.raw goes on")
+                        saved = time.monotonic()
         except httpx.HTTPError as e:
             print(f"produce: SSE cut ({type(e).__name__}); resume from {last_id}")
             time.sleep(1)

@@ -1,5 +1,12 @@
+import queue
+import threading
+import time
+from types import SimpleNamespace
+
 import pytest
 from tests.fakes import FakeStream
+
+from wikistream import rmq
 
 
 @pytest.fixture
@@ -49,3 +56,21 @@ def test_consume_starts_at_offset_then_ticks_idle_then_sees_new_records(stream):
     assert (d.offset, d.body) == (4, b"m4")
     s.ack(d.tag)
     it.close()
+
+
+def test_a_first_delivery_near_the_timeout_still_drains_the_whole_chunk(monkeypatch):
+    monkeypatch.setattr(rmq, "FIRST_DELIVERY_S", 0.5)
+    s = rmq.Stream.__new__(rmq.Stream)
+    s._conn = SimpleNamespace(is_closed=False)
+    inbox = queue.Queue()
+    ch = SimpleNamespace(is_closed=False, basic_ack=lambda tag: None, close=lambda: None)
+    s._open = lambda stream, offset, prefetch: (ch, inbox)
+
+    def pump():
+        time.sleep(0.4)
+        for n in range(12):
+            inbox.put((n + 1, {"x-stream-offset": n}, b"x"))
+            time.sleep(0.12)
+
+    threading.Thread(target=pump, daemon=True).start()
+    assert s.tail_offset("any") == 12

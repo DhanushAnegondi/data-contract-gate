@@ -177,11 +177,13 @@ undone inside `decode` (option or conversion unverified, M1.3 test).
   call time, so it returns at the tail and never waits for new records. A `start` below the first retained offset
   begins at the first retained one (unverified, M1.3 test). Acks internally on its own channel.
 - `offset_at`: the offset of the first message at or after `ts_s` (epoch seconds, cut to whole seconds); the tail
-  offset when no message is that new or the stream gives none within 0.5 s.
+  offset when no message is that new or the stream gives none within `FIRST_DELIVERY_S` = 2.0 s (measured 4.1 s in total on an empty stream, since the
+  tail offset is then read too).
 - `tail_offset`: the offset the next published message will get (exclusive end now). Mechanism unverified [rmq-8];
-  M1.3 proves it against the broker.
+  M1.3 proves it against the broker. Waits `FIRST_DELIVERY_S` = 2.0 s for the first delivery (an empty stream costs
+  2.0 s), then drains the last chunk until `CHUNK_DRAIN_S` = 2.0 s after that first delivery or 0.2 s of quiet.
 - `publish_batch`: publishes every message in order, then waits once for all confirms [rmq-6]; returns only when all
-  are confirmed. Any nack or timeout raises `PublishNotConfirmed`, a lost connection `BrokerUnavailable`; the caller
+  are confirmed. It waits until every message is acked, nacked or returned, so a reused `Stream` is clean. Any nack, return or timeout raises `PublishNotConfirmed`, a lost connection `BrokerUnavailable`; the caller
   then treats the whole batch as unpublished and retries it (readers dedup on `event_id`). pika's BlockingConnection
   waits per message in confirm mode; M1.3 picks the mechanism and proves the p99 < 20 ms SLO with a measured test.
 - `ack(tag)`: acks every delivery up to `tag` on the consuming channel (multiple); credit only, stores no position.

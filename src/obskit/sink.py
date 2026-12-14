@@ -58,11 +58,11 @@ def alert(conn: psycopg.Connection, a: Alert, webhook_url: str | None = None) ->
         return False
     log.log(LEVELS[a.severity], json.dumps({"event": "alert", **asdict(a)}))
     if webhook_url:
-        _post(webhook_url, a)
+        notify(webhook_url, a)
     return True
 
 
-def _post(url: str, a: Alert) -> None:
+def notify(url: str, a: Alert) -> None:
     if not url.startswith(("http://", "https://")):
         log.warning("webhook not delivered: url must be http or https")
         return

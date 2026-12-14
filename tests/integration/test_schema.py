@@ -183,11 +183,12 @@ def test_app_reads_and_writes_ops_and_mart():
         "insert into ops.job_watermark (job, value) values ('hourly', 1); "
         "update ops.job_watermark set value = 2 where job = 'hourly'; "
         "select value from ops.job_watermark where job = 'hourly'; "
-        "delete from ops.job_watermark; "
         f"{daily}; update mart.wiki_daily set events = 2; delete from mart.wiki_daily",
         "dcg_app",
     )
     assert out.returncode == 0, out.stderr
+    denied = attempt("delete from ops.job_watermark", "dcg_app")
+    assert denied.returncode != 0 and "permission denied" in denied.stderr
 
 
 def test_a_later_table_is_granted_by_default_privileges():

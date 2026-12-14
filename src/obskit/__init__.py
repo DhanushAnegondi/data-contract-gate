@@ -9,7 +9,7 @@ from obskit.checks import (
     null_rate,
     violation_rate,
 )
-from obskit.sink import Alert, alert, record, resolve
+from obskit.sink import Alert, alert, notify, record, resolve
 
 __all__ = [
     "Alert",
@@ -21,6 +21,7 @@ __all__ = [
     "gap_count",
     "gaps",
     "missing_values",
+    "notify",
     "null_rate",
     "record",
     "resolve",

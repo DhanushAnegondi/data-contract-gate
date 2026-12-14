@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 import pika
 from pika.exceptions import (
     AMQPConnectionError,
+    ChannelClosed,
     ChannelClosedByBroker,
     ConnectionClosed,
     StreamLostError,
@@ -15,6 +16,7 @@ from pika.exceptions import (
 
 CONFIRM_TIMEOUT_S = 10
 FIRST_DELIVERY_S = 2.0
+CHUNK_DRAIN_S = 2.0
 LOST = (AMQPConnectionError, ConnectionClosed, StreamLostError)
 
 
@@ -59,14 +61,16 @@ class Stream:
         ch.close()
 
     def exists(self, stream: str) -> bool:
-        ch = self._conn.channel()
         try:
+            ch = self._conn.channel()
             ch.queue_declare(stream, passive=True)
+            ch.close()
         except ChannelClosedByBroker as e:
             if e.reply_code == 404:
                 return False
             raise
-        ch.close()
+        except (*LOST, ChannelClosed) as e:
+            raise BrokerUnavailable(str(e)) from e
         return True
 
     def _open(self, stream, offset, prefetch):
@@ -108,9 +112,11 @@ class Stream:
 
     def tail_offset(self, stream: str) -> int:
         ch, inbox = self._open(stream, "last", 1000)
-        top, wait, deadline = -1, FIRST_DELIVERY_S, time.monotonic() + FIRST_DELIVERY_S + 1.0
+        top, wait, deadline = -1, FIRST_DELIVERY_S, float("inf")
         try:
             while time.monotonic() < deadline and (d := self._next(ch, inbox, wait)) is not None:
+                if top < 0:
+                    deadline = time.monotonic() + CHUNK_DRAIN_S
                 top, wait = max(top, d.offset), 0.2
                 ch.basic_ack(d.tag)
         finally:
@@ -188,7 +194,7 @@ class Stream:
             raise BrokerUnavailable(str(e)) from e
         with self._done:
             confirmed = self._done.wait_for(
-                lambda: not self._outstanding or self._nacked or self._conn.is_closed,
+                lambda: not self._outstanding or self._conn.is_closed,
                 CONFIRM_TIMEOUT_S,
             )
             nacked, self._nacked = self._nacked, False
