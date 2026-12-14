@@ -16,17 +16,7 @@ def main(argv: list[str]) -> int:
         return 2
     cmd, *rest = argv
     module, func = TABLE[cmd].split(":")
-    try:
-        target = getattr(importlib.import_module(module), func)
-    except ModuleNotFoundError as e:
-        if e.name != module:
-            raise
-        print(f"contractgate {cmd}: not built ({module})", file=sys.stderr)
-        return 2
-    code = target(rest)
-    if not isinstance(code, int):
-        raise TypeError(f"{TABLE[cmd]} returned {code!r}; every main(argv) returns an int")
-    return code
+    return getattr(importlib.import_module(module), func)(rest)
 
 
 if __name__ == "__main__":
