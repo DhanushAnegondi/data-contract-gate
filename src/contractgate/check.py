@@ -62,7 +62,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         findings, hit = _gate(
             args.repo, shas["base"], shas["head"], (registry, args.subject_prefix), steps
         )
-    except GateInfraError as e:
+    except (GateInfraError, OSError) as e:  # OSError: a missing tool such as npx or git
         findings, hit = [Finding("INFRA", "", None, None, None, "infra", None, None, str(e))], []
     code = exit_code(findings)
     report = GateReport(

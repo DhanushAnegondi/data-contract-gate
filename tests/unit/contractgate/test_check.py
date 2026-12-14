@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import uuid
 
@@ -309,3 +310,17 @@ def test_duplicate_proto_field_number_is_lint(repo, tmp_path):
     code, out = run(repo, base, pr(repo, "contracts/p/v1", files), tmp_path)
     assert code == 2
     assert checks(out) == {"L05"}
+
+
+def test_missing_npx_is_infra_exit_3_with_a_report(repo, tmp_path, monkeypatch):
+    base = commit_dir(repo, "contracts/p/v1", proto_files(PROTO_AB, PROPS_AB, ["a"]))
+    head = pr(repo, "contracts/p/v1", proto_files(f"  // note\n{PROTO_AB}", PROPS_AB, ["a"]))
+    git_only = tmp_path / "bin"
+    git_only.mkdir()
+    (git_only / "git").symlink_to(shutil.which("git"))
+    monkeypatch.setenv("PATH", str(git_only))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 3
+    report = read(out)
+    assert (report["outcome"], checks(out)) == ("infra", {"INFRA"})
+    assert "npx" in report["findings"][0]["message"]
