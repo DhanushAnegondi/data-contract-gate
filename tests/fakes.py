@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 from wikistream import wire
-from wikistream.rmq import Delivery, PublishNotConfirmed
+from wikistream.rmq import Delivery
 from wikistream.schemas import RegistryUnavailable, UnknownSchemaId
 
 
@@ -10,15 +10,11 @@ class FakeStream:
         self.logs = defaultdict(list)
         self.first = defaultdict(int)
         self.acked = []
-        self.fail_publish = None
 
     def declare(self, stream, max_age, max_bytes):
         self.logs[stream]
 
     def publish_batch(self, stream, messages):
-        if self.fail_publish is not None:
-            error, self.fail_publish = self.fail_publish, None
-            raise error
         self.logs[stream].extend((body, dict(headers)) for body, headers in messages)
 
     def tail_offset(self, stream):
@@ -65,6 +61,3 @@ class FakeSchemaCache:
             if known == schema:
                 return schema_id
         raise UnknownSchemaId("schema not under subject")
-
-
-__all__ = ["FakeSchemaCache", "FakeStream", "PublishNotConfirmed"]
