@@ -37,7 +37,10 @@ daily:
 	$(COMPOSE) --profile spark run --rm spark /work/spark/daily.py --day $(DAY) --files /data/landing/_daily/$(DAY).list --out $$OUT && \
 	$(APP) load-daily --day $(DAY) --input $$OUT --max-file-id $$N
 
+drill:
+	uv run python scripts/drill.py $(NAME)
+
 demo:
 	@echo "demo: not built"
 
-.PHONY: up down ps logs migrate check test-int register daily demo
+.PHONY: up down ps logs migrate check test-int register daily drill demo
