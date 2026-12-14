@@ -35,6 +35,10 @@ def custom(contract: dict) -> dict:
     return {p["property"]: p.get("value") for p in contract.get("customProperties") or []}
 
 
+def consumers_file(contract: dict) -> str:
+    return custom(contract).get("consumersFile") or "consumers.yaml"
+
+
 def schema_format(contract: dict) -> Literal["avro", "protobuf"]:
     return FORMATS[Path(custom(contract)["schemaFile"]).suffix]
 
@@ -118,9 +122,7 @@ def lint(contract_dir: Path, odcs_schema: dict, base_contract: dict | None) -> l
     except (OSError, ValueError, KeyError, TypeError, SchemaParseException, UnknownType) as e:
         return [*out, finding("L05", f"schema file {props['schemaFile']} does not parse: {e}")]
     out += _fields(contract, fields, schema_format(contract), finding)
-    return out + _consumers(
-        contract, contract_dir / props.get("consumersFile", "consumers.yaml"), fields, finding
-    )
+    return out + _consumers(contract, contract_dir / consumers_file(contract), fields, finding)
 
 
 def _identity(contract: dict, contract_dir: Path, base: dict | None, finding) -> list[Finding]:

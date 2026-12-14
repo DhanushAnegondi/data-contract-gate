@@ -17,7 +17,7 @@ import yaml
 from contractgate.buf import buf_breaking
 from contractgate.git import blob, git, require_full_clone
 from contractgate.history import subject_history
-from contractgate.lint import ODCS_SCHEMA, custom, lint, schema_format
+from contractgate.lint import ODCS_SCHEMA, consumers_file, custom, lint, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, registry_check
 from contractgate.report import (
     OUTCOMES,
@@ -176,24 +176,25 @@ def _shared_subjects(head_root: Path, dirs: list[Path]) -> list[Finding]:
 
 
 def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -> list[Finding]:
+    head_dir = head_root / contract_dir
+
     def at_base(name: str) -> str | None:
         return blob(repo, base, contract_dir / name)
 
-    base_consumers = yaml.safe_load(at_base("consumers.yaml") or "{}") or {}
-    head_consumers = _load(head_root / contract_dir / "consumers.yaml")
+    head_contract = _load(head_dir / "contract.yaml")
+    base_file = consumers_file(yaml.safe_load(at_base("contract.yaml") or "{}"))
+    base_consumers = yaml.safe_load(at_base(base_file) or "{}") or {}
+    head_consumers = _load(head_dir / consumers_file(head_contract))
     head_ids = {c["id"] for c in head_consumers.get("consumers") or []}
     kept = [c for c in base_consumers.get("consumers") or [] if c["id"] in head_ids]
     if len(kept) == len(base_consumers.get("consumers") or []):
         return []
-    schema_file = custom(_load(head_root / contract_dir / "contract.yaml"))["schemaFile"]
+    schema_file = custom(head_contract)["schemaFile"]
     unchanged = (
         kept == head_consumers.get("consumers")
         and {k: v for k, v in base_consumers.items() if k != "consumers"}
         == {k: v for k, v in head_consumers.items() if k != "consumers"}
-        and all(
-            at_base(n) == (head_root / contract_dir / n).read_text()
-            for n in ("contract.yaml", schema_file)
-        )
+        and all(at_base(n) == (head_dir / n).read_text() for n in ("contract.yaml", schema_file))
     )
     if unchanged:
         return []
@@ -225,7 +226,10 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     if prior and fmt == "protobuf":
         with _step(steps, "BUF"):
             findings += buf_breaking(repo, history.dir_revisions, head_dir)
-    base_consumers = yaml.safe_load(blob(repo, base, contract_dir / "consumers.yaml") or "{}") or {}
+    base_file = consumers_file(
+        yaml.safe_load(blob(repo, base, contract_dir / "contract.yaml") or "{}")
+    )
+    base_consumers = yaml.safe_load(blob(repo, base, contract_dir / base_file) or "{}") or {}
     with _step(steps, "semantic"):
         seen: set[tuple] = set()
         for version in reversed(prior):
@@ -235,7 +239,7 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
                     findings.append(f)
     findings = [replace(f, contract=contract["id"]) for f in findings]
     with _step(steps, "affected"):
-        rows = affected(findings, base_consumers, _load(head_dir / "consumers.yaml"))
+        rows = affected(findings, base_consumers, _load(head_dir / consumers_file(contract)))
     return findings, rows
 
 

@@ -276,3 +276,25 @@ def test_buf_checks_every_prior_revision_of_the_dir(repo, tmp_path):
     code, out = run(repo, base, head, tmp_path)
     assert code == 1
     assert checks(out) == {"BUF"}
+
+
+def readers_file(files):
+    contract = yaml.safe_load(files["contract.yaml"])
+    contract["customProperties"].append({"property": "consumersFile", "value": "readers.yaml"})
+    return {
+        "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
+        "schema.avsc": files["schema.avsc"],
+        "readers.yaml": files["consumers.yaml"],
+    }
+
+
+def test_removed_field_read_through_a_named_consumers_file_is_s06(repo, tmp_path):
+    f = {"name": "f", "type": "int", "default": 0}
+    base = commit_dir(
+        repo, "contracts/m/v1", readers_file(mini_files("m12-cf", [A_INT, f], readers=["a", "f"]))
+    )
+    head = pr(repo, "contracts/m/v1", readers_file(mini_files("m12-cf", [A_INT], readers=["a"])))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert checks(out) == {"S06"}
+    assert [r["id"] for r in read(out)["affected"]] == ["reader"]
