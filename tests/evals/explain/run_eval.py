@@ -20,11 +20,19 @@ from contractgate import explain
 HERE = Path(__file__).parent
 
 
+def git(*args: str) -> str:
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, check=False
+    ).stdout.strip()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=2)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.repeats < 1:
+        parser.error("--repeats must be at least 1")
     paths = sorted((HERE / "reports").glob("*.json"))
     dataset_sha = hashlib.sha256(b"".join(p.read_bytes() for p in paths)).hexdigest()
     client = explain.make_client()
@@ -46,6 +54,7 @@ def main() -> int:
                     "reason": result.get("reason"),
                     "checks": checks,
                     "pass": all(checks.values()),
+                    "note": result["note"],
                     "usage": result.get("usage"),
                     "cost_usd": result.get("cost_usd"),
                     "latency_s": round(latency, 2),
@@ -66,9 +75,8 @@ def main() -> int:
         "model": explain.MODEL,
         "prompt_version": explain.PROMPT_VERSION,
         "dataset_sha256": dataset_sha,
-        "commit": subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False
-        ).stdout.strip(),
+        "commit": git("rev-parse", "HEAD"),
+        "dirty": bool(git("status", "--porcelain", "--", "src", "tests")),
         "command": "run_eval.py " + " ".join(sys.argv[1:]),
         "repeats": args.repeats,
         "cases": len(paths),

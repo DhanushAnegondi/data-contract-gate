@@ -1,7 +1,9 @@
 {
   "id": "golden-remove-bot",
   "slice": "golden",
-  "forbidden_strings": [],
+  "forbidden_strings": [
+    "billing-service"
+  ],
   "report": {
     "outcome": "breaking",
     "exit": 1,
