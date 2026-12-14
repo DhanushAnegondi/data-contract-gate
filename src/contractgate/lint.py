@@ -27,7 +27,7 @@ MODES = {
 ODCS_SCHEMA = Path(__file__).resolve().parents[2] / "schemas/odcs-json-schema-v3.2.0-20261029.json"
 # shortcut: regex over message fields, not a protobuf parser; buf parses for real in check
 PROTO_FIELD = re.compile(
-    r"^\s*(?:optional\s+|repeated\s+)?(map<[^>]+>|[\w.]+)\s+(\w+)\s*=\s*\d+", re.M
+    r"^\s*((?:optional\s+|repeated\s+)?(?:map<[^>]+>|[\w.]+))\s+(\w+)\s*=\s*\d+", re.M
 )
 
 
@@ -52,13 +52,27 @@ def properties(contract: dict) -> dict[str, dict]:
 
 def schema_fields(text: str, fmt: str) -> dict[str, object]:
     if fmt == "protobuf":
-        fields = {name: kind for kind, name in PROTO_FIELD.findall(text)}
-        if "message" not in text or not fields:
+        body = _first_message(text)
+        fields = {name: " ".join(kind.split()) for kind, name in PROTO_FIELD.findall(body)}
+        if not fields:
             raise ValueError("no message fields found")
         return fields
     parsed = json.loads(text)
     fastavro.parse_schema(parsed)
     return {f["name"]: f["type"] for f in parsed["fields"]}
+
+
+def _first_message(text: str) -> str:
+    """Body of the first top-level message: the record the contract describes."""
+    # shortcut: counts every brace, a "}" in a comment or string ends early; use buf if one appears
+    start = re.search(r"\bmessage\s+\w+\s*\{", text)
+    if not start:
+        raise ValueError("no message found")
+    depth, end = 1, start.end()
+    while depth and end < len(text):
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        end += 1
+    return text[start.end() : end - 1]
 
 
 def avro_type_name(t: object) -> object:

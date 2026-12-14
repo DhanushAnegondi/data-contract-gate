@@ -6,6 +6,7 @@ import pytest
 import yaml
 from gate_helpers import commit_dir, git, mini_files
 
+from contractgate.git import git as git_strict
 from contractgate.history import prior_versions
 from contractgate.report import GateInfraError
 
@@ -52,3 +53,9 @@ def test_shallow_clone_is_an_infra_error(repo, tmp_path):
     )
     with pytest.raises(GateInfraError, match="shallow"):
         prior_versions(shallow, "HEAD", Path(REL))
+
+
+def test_git_error_carries_the_message_git_printed(repo):
+    commit_dir(repo, REL, mini_files("s", A))
+    with pytest.raises(GateInfraError, match="nothing to commit"):
+        git_strict(repo, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-m", "x")

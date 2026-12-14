@@ -7,7 +7,8 @@ from contractgate.report import GateInfraError
 def git(repo: Path, *args: str) -> str:
     done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
     if done.returncode != 0:
-        raise GateInfraError(f"git {' '.join(args)}: {done.stderr.strip()}")
+        # some failures (e.g. "nothing to commit") are printed on stdout only
+        raise GateInfraError(f"git {' '.join(args)}: {(done.stderr or done.stdout).strip()}")
     return done.stdout
 
 

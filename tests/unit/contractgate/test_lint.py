@@ -2,7 +2,7 @@ import json
 
 import pytest
 import yaml
-from gate_helpers import ROOT, V1_DIR
+from gate_helpers import ROOT, V1_DIR, proto_files
 
 from contractgate.lint import ODCS_SCHEMA, lint, main, schema_format
 
@@ -42,3 +42,23 @@ def test_format_is_chosen_by_schema_file_extension():
 
     assert schema_format(contract("schema.avsc")) == "avro"
     assert schema_format(contract("schema.proto")) == "protobuf"
+
+
+def test_proto3_optional_label_is_kept_and_compared(tmp_path):
+    body = "  string a = 1;\n  optional int64 n = 2;\n"
+    for declared, expected in (("optional int64", []), ("int64", ["L09"])):
+        contract_dir = tmp_path / declared.replace(" ", "-") / "v1"
+        contract_dir.mkdir(parents=True)
+        for name, text in proto_files(body, [("a", "string"), ("n", declared)], ["a"]).items():
+            (contract_dir / name).write_text(text)
+        assert [f.check for f in lint(contract_dir, ODCS, None)] == expected
+
+
+def test_proto_fields_come_from_the_first_message_only(tmp_path):
+    contract_dir = tmp_path / "v1"
+    contract_dir.mkdir()
+    files = proto_files("  string a = 1;\n", [("a", "string")], ["a"])
+    files["schema.proto"] += "message Editor {\n  string name = 1;\n}\n"
+    for name, text in files.items():
+        (contract_dir / name).write_text(text)
+    assert lint(contract_dir, ODCS, None) == []

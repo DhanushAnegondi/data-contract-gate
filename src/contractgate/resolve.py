@@ -107,6 +107,10 @@ def _expected(value: object, reader: object) -> object:
             else f.get("default")
             for f in reader["fields"]
         }
+    if isinstance(reader, dict) and reader.get("type") == "enum" and value not in reader["symbols"]:
+        # Avro A5.5: an unknown writer symbol resolves to the reader default, documented and safe
+        # shortcut: only a field typed directly as an enum, not an enum inside a union branch
+        return reader.get("default", value)
     if reader == "bytes" and isinstance(value, str):
         return value.encode()
     if reader == "string" and isinstance(value, bytes):
