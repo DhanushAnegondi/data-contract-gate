@@ -41,7 +41,13 @@ daily:
 drill:
 	uv run python scripts/drill.py $(NAME)
 
+N ?= 100000
+BAD_EVERY ?= 100
+RUNS ?= 3
+perf:
+	uv run python scripts/perf_validator.py --n $(N) --bad-every $(BAD_EVERY) --runs $(RUNS)
+
 demo:
 	@echo "demo: not built"
 
-.PHONY: up down ps logs migrate check test-int register daily drill demo
+.PHONY: up down ps logs migrate check test-int register daily drill perf demo
