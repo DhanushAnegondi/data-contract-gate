@@ -115,10 +115,19 @@ def _avro_fields(text: str) -> dict[str, dict]:
     return {f["name"]: f for f in json.loads(text)["fields"]}
 
 
-def _logical(avro_type: object) -> object:
+def _logical(avro_type: object, path: str) -> list[str]:
+    """Every logicalType inside the type as `path: logicalType`; union branches share a path."""
     if isinstance(avro_type, list):
-        return [_logical(branch) for branch in avro_type]
-    return avro_type.get("logicalType") if isinstance(avro_type, dict) else None
+        return sorted({pair for branch in avro_type for pair in _logical(branch, path)})
+    if not isinstance(avro_type, dict):
+        return []
+    found = [f"{path}: {avro_type['logicalType']}"] if "logicalType" in avro_type else []
+    children = [(avro_type["type"], path)] if isinstance(avro_type["type"], dict | list) else []
+    children += [
+        (avro_type[key], f"{path}/{key}") for key in ("items", "values") if key in avro_type
+    ]
+    children += [(f["type"], f"{path}/{f['name']}") for f in avro_type.get("fields") or []]
+    return sorted({*found, *(pair for child in children for pair in _logical(*child))})
 
 
 def _units(old: PriorVersion, new: PriorVersion, avro: bool) -> Iterator[Raw]:
@@ -135,7 +144,8 @@ def _units(old: PriorVersion, new: PriorVersion, avro: bool) -> Iterator[Raw]:
         return
     old_fields, new_fields = _avro_fields(old.schema_text), _avro_fields(new.schema_text)
     for name in sorted(old_fields.keys() & new_fields.keys()):
-        before, after = _logical(old_fields[name]["type"]), _logical(new_fields[name]["type"])
+        before = _logical(old_fields[name]["type"], name)
+        after = _logical(new_fields[name]["type"], name)
         if before != after:
             yield "S03", name, None, before, after, f"{name} Avro logicalType changed"
 

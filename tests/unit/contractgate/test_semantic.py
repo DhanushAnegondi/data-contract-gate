@@ -205,3 +205,26 @@ def test_removed_enum_symbol_narrows_the_domain():
 
 def test_added_enum_symbol_is_safe():
     assert enum_diff(["EDIT", "NEW"], ["EDIT", "NEW", "LOG"]) == set()
+
+
+MILLIS = {"type": "long", "logicalType": "timestamp-millis"}
+MICROS = {"type": "long", "logicalType": "timestamp-micros"}
+
+
+@pytest.mark.parametrize(
+    "wrap",
+    [
+        lambda t: {"type": "array", "items": t},
+        lambda t: {"type": "map", "values": t},
+        lambda t: ["null", {"type": "array", "items": t}],
+        lambda t: {"type": "record", "name": "Inner", "fields": [{"name": "at", "type": t}]},
+    ],
+    ids=["array-items", "map-values", "union-branch", "nested-record"],
+)
+def test_nested_avro_logical_type_change_is_s03(wrap):
+    def version(n, inner):
+        schema = {"type": "record", "name": "R", "fields": [{"name": "dates", "type": wrap(inner)}]}
+        return PriorVersion(n, str(n) * 40, json.dumps(schema), OLD)
+
+    found = semantic_diff(version(1, MILLIS), version(2, MICROS), CONSUMERS)
+    assert {(f.check, f.field) for f in found} == {("S03", "dates")}
