@@ -292,7 +292,7 @@ create table ops.stream_commit (
   consumer_id text not null, stream text not null, first_offset bigint not null, last_offset bigint not null,
   n_in int not null, n_out int not null, n_dlq int not null, committed_at timestamptz not null default now(),
   primary key (consumer_id, stream, first_offset),
-  check (n_in = n_out + n_dlq));  -- offsets are sparse (D-005, migration 0004): no n_in = last - first + 1
+  check (n_in = n_out + n_dlq));  -- offsets are sparse (migration 0004): no n_in = last - first + 1
 create table ops.dlq_index (
   dlq_key text primary key, stage text not null check (stage in ('producer', 'validator', 'translator')),
   input_stream text not null, input_offset bigint, src_offset bigint, rule_id text not null, schema_id int,
