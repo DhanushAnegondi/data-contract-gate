@@ -20,6 +20,7 @@ file named next to it, which holds the command and its verbatim output.
 | Gate run time on a two-commit change | 0.447 / 0.484 / 0.504 s (min / median / max of 5) | gate-timing.txt |
 | Validator throughput with 1% bad records | 4,943 / 6,439 / 8,185 records/s (3 runs of 100,000; the live pipeline ran at the same time) | perf.txt |
 | Latency from producer to validator commit, live | p50 515 ms, p99 1,009 ms (includes the producer batch wait and the broker hop) | perf.txt |
+| An independent recompute from the raw stream matches the hourly mart | 399 of 399 (wiki, hour) rows equal on all 6 measures; 0 mismatches | recompute.md |
 | No raw editor name is stored | 0 hits in 85,377 Postgres text values and 142 Parquet files | pii-check.txt |
 
 Not proven in this run:
