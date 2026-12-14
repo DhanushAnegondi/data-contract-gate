@@ -1,31 +1,12 @@
-import os
-from importlib.resources import files
-from uuid import uuid4
-
 import psycopg
 import pytest
-from psycopg import sql
-
-ADMIN_DSN = os.environ.get(
-    "DCG_TEST_ADMIN_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg"
-)
-
-OPS_DDL = (files("obskit") / "schema.sql").read_text()
+from tests.scratch_db import migrated_database
 
 
 @pytest.fixture
 def scratch_dsn():
-    admin = psycopg.connect(ADMIN_DSN, autocommit=True, connect_timeout=3)
-    name = f"m15_{uuid4().hex[:10]}"
-    admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
-    dsn = ADMIN_DSN.rsplit("/", 1)[0] + "/" + name
-    with psycopg.connect(dsn, autocommit=True) as conn:
-        conn.execute(OPS_DDL)
-    try:
+    with migrated_database() as dsn:
         yield dsn
-    finally:
-        admin.execute(sql.SQL("drop database {} with (force)").format(sql.Identifier(name)))
-        admin.close()
 
 
 @pytest.fixture
