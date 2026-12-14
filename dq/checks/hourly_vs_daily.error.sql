@@ -22,6 +22,23 @@ eligible_days as (
     left join manifest_days as m on m.day = d.day
     where d.max_file_id >= coalesce(m.last_file_id, 0)
 ),
+event_watermark as (
+    select max(least(f.max_event_ms, f.max_produced_at_ms)) as event_ms
+    from landing_file as f
+    inner join hourly_watermark as w on f.file_id <= w.value
+),
+due_days_without_daily as (
+    select distinct cast(h.hour at time zone 'UTC' as date) as day
+    from wiki_hourly as h
+    cross join event_watermark as e
+    where not exists (
+            select 1
+            from wiki_daily as d
+            where d.day = cast(h.hour at time zone 'UTC' as date)
+        )
+        and e.event_ms >= extract(epoch from cast(h.hour at time zone 'UTC' as date)) * 1000
+            + 176400000
+),
 daily as (
     select
         wd.wiki, wd.day, wd.events, wd.edits, wd.new_pages, wd.bot_events, wd.bytes_delta,
@@ -90,4 +107,11 @@ from paired
 where daily_wiki is not null
     and hourly_wiki is not null
     and (d_editors < editors_max or d_editors > editors_sum)
+union all
+select 'hourly_watermark_missing', cast(null as text), day, null, null
+from daily_days
+where not exists (select 1 from hourly_watermark)
+union all
+select 'daily_missing_for_due_day', cast(null as text), day, null, null
+from due_days_without_daily
 order by rule_id, wiki, day

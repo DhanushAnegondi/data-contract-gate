@@ -2,6 +2,7 @@ import argparse
 import importlib.util
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -12,6 +13,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 SAMPLE_ROWS = 5
+MAX_ROWS = 1000
 SEVERITIES = ("warn", "error")
 CRASHED = -1
 
@@ -43,18 +45,19 @@ def discover(checks_dir: Path) -> list[Check]:
 def violating_rows(conn: psycopg.Connection, check: Check) -> list[dict]:
     if check.kind == "sql":
         with conn.cursor(row_factory=dict_row) as cursor:
-            return cursor.execute(check.path.read_text()).fetchall()
+            return cursor.execute(check.path.read_text()).fetchmany(MAX_ROWS)
     spec = importlib.util.spec_from_file_location(f"dq_check_{check.id}", check.path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.check(conn)
+    return module.check(conn)[:MAX_ROWS]
 
 
-def run(conn: psycopg.Connection, checks: list[Check], run_id: UUID) -> list[tuple[Check, int]]:
+def run(conn: psycopg.Connection, checks: Sequence[Check], run_id: UUID) -> list[tuple[Check, int]]:
     results = []
     for check in checks:
         try:
-            with conn.transaction():
+            with conn.transaction(force_rollback=True):
+                conn.execute("set local statement_timeout = '30s'")
                 rows = violating_rows(conn, check)
             status, count, sample = ("fail" if rows else "pass"), len(rows), rows[:SAMPLE_ROWS]
         except Exception as exc:
@@ -82,17 +85,22 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.checks_dir:
         parser.error("--checks-dir or DQ_CHECKS_DIR is required")
-    checks = [c for c in discover(Path(args.checks_dir)) if args.only in (None, c.id)]
+    try:
+        checks = [c for c in discover(Path(args.checks_dir)) if args.only in (None, c.id)]
+    except ValueError as exc:
+        print(f"dqkit: {exc}")
+        return 2
     if not checks:
         parser.error("no checks selected")
-    options = f"-c search_path={os.environ.get('DQ_SEARCH_PATH', 'ops,mart')}"
     if not os.environ.get("PG_DSN"):
         parser.error("PG_DSN is required")
+    search_path = os.environ.get("DQ_SEARCH_PATH", "").replace(" ", "")
+    options = f"-c search_path={search_path}" if search_path else None
     try:
         with psycopg.connect(os.environ["PG_DSN"], autocommit=True, options=options) as conn:
             results = run(conn, checks, uuid4())
-    except psycopg.OperationalError as exc:
-        print(f"dqkit: database unreachable: {exc}")
+    except psycopg.Error as exc:
+        print(f"dqkit: {exc}")
         return 2
     for check, count in results:
         status = "error" if count < 0 else "fail" if count else "pass"

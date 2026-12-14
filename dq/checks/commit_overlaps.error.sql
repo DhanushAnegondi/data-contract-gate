@@ -3,11 +3,19 @@ with ordered as (
         consumer_id,
         stream,
         first_offset,
-        lag(last_offset) over (partition by consumer_id, stream order by first_offset)
-            as previous_last_offset
+        max(last_offset) over (
+            partition by consumer_id, stream
+            order by first_offset
+            rows between unbounded preceding and 1 preceding
+        ) as previous_max_last_offset
     from stream_commit
 )
-select consumer_id, stream, first_offset, previous_last_offset
+select
+    'offset_overlap' as rule_id,
+    consumer_id,
+    stream,
+    first_offset,
+    previous_max_last_offset
 from ordered
-where first_offset <= previous_last_offset
+where first_offset <= previous_max_last_offset
 order by consumer_id, stream, first_offset

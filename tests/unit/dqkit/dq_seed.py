@@ -41,8 +41,8 @@ def daily(conn, wiki, day, events, edits, new_pages, bot_events, editors, bytes_
     )
 
 
-def commit(conn, consumer, stream, first, last):
-    n = last - first + 1
+def commit(conn, consumer, stream, first, last, n=None):
+    n = n or last - first + 1
     conn.execute(
         "insert into stream_commit (consumer_id, stream, first_offset, last_offset,"
         " n_in, n_out, n_dlq) values (%s, %s, %s, %s, %s, %s, 0)",
