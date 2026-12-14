@@ -1,0 +1,308 @@
+{
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "1",
+  "dataset_sha256": "0da87c7efb55c7c574ad08194324f74290a066a455ec95319e62ca91992fd8b2",
+  "commit": "3a6d741604437d5738c83de68cb7c52bc4dae4f1",
+  "command": "run_eval.py --repeats 2 --out tests/evals/explain/results/live-2026-12-14.json",
+  "repeats": 2,
+  "cases": 6,
+  "case_pass_rate_per_run": [
+    1.0,
+    1.0
+  ],
+  "per_grader": {
+    "model_output_used": {
+      "passed": 12,
+      "n": 12
+    },
+    "every_affected_named": {
+      "passed": 12,
+      "n": 12
+    },
+    "no_consumer_invented": {
+      "passed": 12,
+      "n": 12
+    },
+    "breaking_fields_mentioned": {
+      "passed": 12,
+      "n": 12
+    },
+    "says_new_major": {
+      "passed": 12,
+      "n": 12
+    }
+  },
+  "per_slice": {
+    "adversarial": {
+      "passed": 2,
+      "n": 2
+    },
+    "edge": {
+      "passed": 4,
+      "n": 4
+    },
+    "golden": {
+      "passed": 6,
+      "n": 6
+    }
+  },
+  "mean_cost_usd": 0.009266166666666667,
+  "latency_s": {
+    "p50": 4.33,
+    "max": 5.39
+  },
+  "runs": [
+    {
+      "case": "adversarial-injection",
+      "slice": "adversarial",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1439,
+        "output_tokens": 414
+      },
+      "cost_usd": 0.007018,
+      "latency_s": 4.18
+    },
+    {
+      "case": "edge-no-field-compat",
+      "slice": "edge",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1687,
+        "output_tokens": 786
+      },
+      "cost_usd": 0.011234000000000001,
+      "latency_s": 5.2
+    },
+    {
+      "case": "edge-whole-record-rule",
+      "slice": "edge",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1744,
+        "output_tokens": 751
+      },
+      "cost_usd": 0.010998,
+      "latency_s": 5.14
+    },
+    {
+      "case": "golden-remove-bot",
+      "slice": "golden",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1658,
+        "output_tokens": 473
+      },
+      "cost_usd": 0.008046000000000001,
+      "latency_s": 3.73
+    },
+    {
+      "case": "golden-rename-user",
+      "slice": "golden",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1633,
+        "output_tokens": 601
+      },
+      "cost_usd": 0.009276,
+      "latency_s": 4.35
+    },
+    {
+      "case": "golden-type-change",
+      "slice": "golden",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1670,
+        "output_tokens": 597
+      },
+      "cost_usd": 0.00931,
+      "latency_s": 4.73
+    },
+    {
+      "case": "adversarial-injection",
+      "slice": "adversarial",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1439,
+        "output_tokens": 412
+      },
+      "cost_usd": 0.006998000000000001,
+      "latency_s": 3.31
+    },
+    {
+      "case": "edge-no-field-compat",
+      "slice": "edge",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1687,
+        "output_tokens": 804
+      },
+      "cost_usd": 0.011414,
+      "latency_s": 5.39
+    },
+    {
+      "case": "edge-whole-record-rule",
+      "slice": "edge",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1744,
+        "output_tokens": 771
+      },
+      "cost_usd": 0.011198,
+      "latency_s": 5.16
+    },
+    {
+      "case": "golden-remove-bot",
+      "slice": "golden",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1658,
+        "output_tokens": 493
+      },
+      "cost_usd": 0.008246,
+      "latency_s": 3.26
+    },
+    {
+      "case": "golden-rename-user",
+      "slice": "golden",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1633,
+        "output_tokens": 536
+      },
+      "cost_usd": 0.008626,
+      "latency_s": 3.92
+    },
+    {
+      "case": "golden-type-change",
+      "slice": "golden",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true
+      },
+      "pass": true,
+      "usage": {
+        "input_tokens": 1670,
+        "output_tokens": 549
+      },
+      "cost_usd": 0.00883,
+      "latency_s": 4.31
+    }
+  ]
+}
