@@ -46,11 +46,16 @@ def subject_history(repo: Path, ref: str, subject: str) -> History:
     return History(versions, revisions)
 
 
+def contracts_at(repo: Path, sha: str) -> Iterator[tuple[Path, dict]]:
+    """Every contract dir in the tree of `sha` with its parsed contract.yaml."""
+    listing = git(repo, "ls-tree", "-r", "-z", "--name-only", sha, "--", "contracts/")
+    for name in sorted(n for n in listing.split("\0") if CONTRACT_FILE.fullmatch(n)):
+        yield Path(name).parent, yaml.safe_load(blob(repo, sha, Path(name)) or "{}")
+
+
 def _snapshots(repo: Path, ref: str, subject: str) -> Iterator[tuple[str, Path, dict]]:
     log = git(repo, "log", "--first-parent", "--reverse", "--format=%H", ref, "--", "contracts/")
     for sha in log.split():
-        listing = git(repo, "ls-tree", "-r", "-z", "--name-only", sha, "--", "contracts/")
-        for name in sorted(n for n in listing.split("\0") if CONTRACT_FILE.fullmatch(n)):
-            contract = yaml.safe_load(blob(repo, sha, Path(name)) or "{}")
+        for contract_dir, contract in contracts_at(repo, sha):
             if custom(contract).get("registrySubject") == subject:
-                yield sha, Path(name).parent, contract
+                yield sha, contract_dir, contract

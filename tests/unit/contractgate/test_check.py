@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import uuid
 
+import pytest
 import yaml
 from gate_helpers import commit_dir, git, mini_files, proto_files, v1_files
 
@@ -188,7 +189,7 @@ def test_deleting_a_contract_dir_is_lint(repo, tmp_path):
     git(repo, "commit", "-qm", "delete")
     code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
     assert code == 2
-    assert {f["check"] for f in read(out)["findings"]} == {"L11"}
+    assert {f["check"] for f in read(out)["findings"]} == {"L15"}
 
 
 A_INT = {"name": "a", "type": "int"}
@@ -324,3 +325,61 @@ def test_missing_npx_is_infra_exit_3_with_a_report(repo, tmp_path, monkeypatch):
     report = read(out)
     assert (report["outcome"], checks(out)) == ("infra", {"INFRA"})
     assert "npx" in report["findings"][0]["message"]
+
+
+def moved(repo, old_rel, new_rel, files):
+    git(repo, "checkout", "-q", "-b", f"pr-{uuid.uuid4().hex[:6]}")
+    git(repo, "rm", "-rq", old_rel)
+    return commit_dir(repo, new_rel, files, "move")
+
+
+@pytest.mark.parametrize("renames", ["true", "false"])
+def test_moving_a_dir_to_a_new_subject_is_lint(repo, tmp_path, renames):
+    git(repo, "config", "diff.renames", renames)
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvA", [A_INT]))
+    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mvB", [A_STRING]))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 2
+    assert checks(out) == {"L15"}
+
+
+@pytest.mark.parametrize("renames", ["true", "false"])
+def test_clean_move_of_an_unchanged_contract_passes(repo, tmp_path, renames):
+    git(repo, "config", "diff.renames", renames)
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mv", [A_INT]))
+    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mv", [A_INT]))
+    code, out = run(repo, base, head, tmp_path)
+    assert (code, read(out)["findings"]) == (0, [])
+
+
+def sunset(files, when, migrated):
+    contract = yaml.safe_load(files["contract.yaml"])
+    contract["customProperties"].append({"property": "sunsetDate", "value": when})
+    consumers = yaml.safe_load(files["consumers.yaml"])
+    if migrated:
+        consumers["consumers"][0]["migrated_to"] = 2
+    return {
+        **files,
+        "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
+        "consumers.yaml": yaml.safe_dump(consumers, sort_keys=False),
+    }
+
+
+@pytest.mark.parametrize(
+    ("when", "migrated", "expected"),
+    [("2020-01-01", True, 0), ("2999-01-01", True, 2), ("2020-01-01", False, 2)],
+    ids=["sunset-passed-all-migrated", "sunset-ahead", "reader-not-migrated"],
+)
+def test_removing_a_subject_needs_its_sunset_and_migrated_readers(
+    repo, tmp_path, when, migrated, expected
+):
+    commit_dir(repo, "contracts/keep/v1", mini_files("m12-keep", [A_INT]))
+    base = commit_dir(
+        repo, "contracts/m/v1", sunset(mini_files("m12-sun", [A_INT]), when, migrated)
+    )
+    git(repo, "checkout", "-q", "-b", "pr-retire")
+    git(repo, "rm", "-rq", "contracts/m")
+    git(repo, "commit", "-qm", "retire")
+    code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
+    assert code == expected
+    assert checks(out) == ({"L15"} if expected else set())

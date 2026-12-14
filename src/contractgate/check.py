@@ -8,7 +8,7 @@ import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,7 +16,7 @@ import yaml
 
 from contractgate.buf import buf_breaking, buf_build
 from contractgate.git import blob, git, require_full_clone
-from contractgate.history import subject_history
+from contractgate.history import contracts_at, subject_history
 from contractgate.lint import ODCS_SCHEMA, consumers_file, custom, lint, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, registry_check
 from contractgate.report import (
@@ -60,7 +60,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         require_full_clone(args.repo)
         shas = {k: git(args.repo, "rev-parse", f"{v}^{{commit}}").strip() for k, v in shas.items()}
         findings, hit = _gate(
-            args.repo, shas["base"], shas["head"], (registry, args.subject_prefix), steps
+            args.repo,
+            (shas["base"], shas["head"]),
+            (registry, args.subject_prefix),
+            steps,
+            started.date(),
         )
     except (GateInfraError, OSError) as e:  # OSError: a missing tool such as npx or git
         findings, hit = [Finding("INFRA", "", None, None, None, "infra", None, None, str(e))], []
@@ -96,7 +100,8 @@ def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text()) if path.exists() else {}
 
 
-def _gate(repo: Path, base: str, head: str, registry: tuple[str, str], steps: dict[str, int]):
+def _gate(repo: Path, refs: tuple[str, str], registry: tuple[str, str], steps, today: date):
+    base, head = refs
     with TemporaryDirectory() as tmp:
         head_root = Path(tmp)
         _export(repo, head, head_root)
@@ -106,12 +111,19 @@ def _gate(repo: Path, base: str, head: str, registry: tuple[str, str], steps: di
         changed = {
             Path(*Path(name).parts[:3])
             for name in git(
-                repo, "diff", "--name-only", "-z", f"{base}...{head}", "--", "contracts/"
+                repo,
+                "diff",
+                "-z",
+                "--name-only",
+                "--no-renames",
+                f"{base}...{head}",
+                "--",
+                "contracts/",
             ).split("\0")
             if len(Path(name).parts) >= 4
         }
         with _step(steps, "lint"):
-            findings = _lint_all(repo, base, head_root, dirs, changed)
+            findings = _lint_all(repo, base, head_root, dirs, changed, today)
         if findings:
             return findings, []
         hit: list[dict] = []
@@ -136,24 +148,10 @@ def _export(repo: Path, ref: str, dest: Path) -> None:
 
 
 def _lint_all(
-    repo: Path, base: str, head_root: Path, dirs: list[Path], changed: set[Path]
+    repo: Path, base: str, head_root: Path, dirs: list[Path], changed: set[Path], today: date
 ) -> list[Finding]:
     odcs = json.loads(ODCS_SCHEMA.read_text())
-    findings = [
-        Finding(
-            "L11",
-            str(d),
-            None,
-            None,
-            None,
-            "lint",
-            str(d),
-            None,
-            f"{d}: a contract dir cannot be deleted",
-        )
-        for d in sorted(changed - set(dirs))
-        if blob(repo, base, d / "contract.yaml") is not None
-    ]
+    findings: list[Finding] = []
     for contract_dir in dirs:
         base_text = blob(repo, base, contract_dir / "contract.yaml")
         base_contract = yaml.safe_load(base_text) if base_text is not None else None
@@ -162,7 +160,9 @@ def _lint_all(
             findings += _consumer_drop(repo, base, head_root, contract_dir)
     if findings:
         return findings
-    findings = _shared_subjects(head_root, dirs)
+    findings = _shared_subjects(head_root, dirs) + _removed_subjects(
+        repo, base, head_root, dirs, today
+    )
     for contract_dir in sorted(changed & set(dirs)):
         if schema_format(_load(head_root / contract_dir / "contract.yaml")) == "protobuf":
             findings += buf_build(head_root, contract_dir)
@@ -179,6 +179,40 @@ def _shared_subjects(head_root: Path, dirs: list[Path]) -> list[Finding]:
         for s, names in sorted(by_subject.items())
         if len(names) > 1
     ]
+
+
+def _removed_subjects(
+    repo: Path, base: str, head_root: Path, dirs: list[Path], today: date
+) -> list[Finding]:
+    declared = {custom(_load(head_root / d / "contract.yaml")).get("registrySubject") for d in dirs}
+    return [
+        Finding(
+            "L15",
+            str(d),
+            None,
+            None,
+            None,
+            "lint",
+            subject,
+            None,
+            f"{d}: subject {subject} removed before its sunsetDate and consumer migration",
+        )
+        for d, contract in contracts_at(repo, base)
+        if (subject := custom(contract).get("registrySubject")) not in declared
+        and not _retired(repo, base, d, contract, today)
+    ]
+
+
+def _retired(repo: Path, base: str, contract_dir: Path, contract: dict, today: date) -> bool:
+    """Design section 7: sunsetDate reached and every external consumer carries migrated_to."""
+    try:
+        sunset = date.fromisoformat(str(custom(contract).get("sunsetDate")))
+    except ValueError:
+        return False
+    consumers = yaml.safe_load(blob(repo, base, contract_dir / consumers_file(contract)) or "{}")
+    return sunset <= today and all(
+        c.get("migrated_to") or c.get("internal") for c in (consumers or {}).get("consumers") or []
+    )
 
 
 def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -> list[Finding]:
