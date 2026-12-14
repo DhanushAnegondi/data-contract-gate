@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+import dq_seed as s
 import pytest
 from conftest import dsn_for
 
@@ -42,7 +43,8 @@ def test_discover_rejects_a_name_without_severity_and_duplicate_ids(tmp_path, fi
         discover(tmp_path)
 
 
-def test_run_records_pass_fail_and_error_and_keeps_going_after_a_crash(pg, tmp_path):
+def test_run_records_pass_fail_and_error_and_keeps_going_after_a_crash(pg_tx, tmp_path):
+    pg = pg_tx
     make_dir(tmp_path, FILES)
     run_id = uuid4()
     got = run(pg, discover(tmp_path), run_id)
@@ -72,10 +74,33 @@ def test_run_records_pass_fail_and_error_and_keeps_going_after_a_crash(pg, tmp_p
     assert "boom" in boom
 
 
-def test_a_failed_sql_check_leaves_the_connection_usable(pg, tmp_path):
-    make_dir(tmp_path, {"broken.error.sql": FILES["broken.error.sql"]})
-    run(pg, discover(tmp_path), uuid4())
-    assert pg.execute("select 1").fetchone() == (1,)
+def test_a_failed_sql_check_does_not_poison_the_next_check_in_one_transaction(pg_tx, tmp_path):
+    make_dir(
+        tmp_path,
+        {"a_broken.error.sql": FILES["broken.error.sql"], "b_ok.error.sql": FILES["ok.error.sql"]},
+    )
+    run_id = uuid4()
+    got = run(pg_tx, discover(tmp_path), run_id)
+    assert [(c.id, n) for c, n in got] == [("a_broken", -1), ("b_ok", 0)]
+    pg_tx.commit()
+    rows = pg_tx.execute(
+        "select check_id, status from dq_result where run_id = %s order by check_id", (run_id,)
+    ).fetchall()
+    assert rows == [("a_broken", "error"), ("b_ok", "pass")]
+
+
+def test_a_check_that_writes_is_rolled_back_and_still_recorded(pg_tx, tmp_path):
+    s.hourly(pg_tx, "w", "2026-12-10 00:00+00", 1, 1, 0, 0, 1, 0)
+    make_dir(tmp_path, {"vandal.error.sql": "delete from wiki_hourly returning wiki, hour"})
+    [(_, count)] = run(pg_tx, discover(tmp_path), uuid4())
+    assert count == 1
+    assert pg_tx.execute("select count(*) from wiki_hourly").fetchone() == (1,)
+
+
+def test_violations_are_capped_at_one_thousand_rows(pg_tx, tmp_path):
+    make_dir(tmp_path, {"flood.error.sql": "select k from generate_series(1, 1500) as t (k)"})
+    [(_, count)] = run(pg_tx, discover(tmp_path), uuid4())
+    assert count == 1000
 
 
 @pytest.mark.parametrize(
@@ -84,6 +109,7 @@ def test_a_failed_sql_check_leaves_the_connection_usable(pg, tmp_path):
         ({"ok.error.sql": FILES["ok.error.sql"]}, 0),
         ({"bad.warn.sql": FILES["bad.warn.sql"]}, 0),
         ({"pyfail.error.py": FILES["pyfail.error.py"]}, 1),
+        ({"sqlbad.error.sql": "select 1 as k"}, 1),
         ({"bad.warn.sql": FILES["bad.warn.sql"], "broken.error.sql": FILES["broken.error.sql"]}, 2),
         ({"pyboom.warn.py": FILES["pyboom.warn.py"]}, 2),
     ],
@@ -107,5 +133,18 @@ def test_main_only_runs_the_named_check(schema, pg, tmp_path, monkeypatch):
 
 def test_main_exits_2_when_the_database_is_unreachable(tmp_path, monkeypatch):
     monkeypatch.setenv("PG_DSN", "postgresql://nobody@127.0.0.1:1/none")
+    make_dir(tmp_path, {"ok.error.sql": FILES["ok.error.sql"]})
+    assert main(["run", "--checks-dir", str(tmp_path)]) == 2
+
+
+def test_main_exits_2_for_a_badly_named_check_file(schema, tmp_path, monkeypatch):
+    monkeypatch.setenv("PG_DSN", dsn_for(schema))
+    make_dir(tmp_path, {"stray.sql": "select 1 where false"})
+    assert main(["run", "--checks-dir", str(tmp_path)]) == 2
+
+
+def test_main_exits_2_when_dq_result_cannot_be_written(schema, pg, tmp_path, monkeypatch):
+    monkeypatch.setenv("PG_DSN", dsn_for(schema))
+    pg.execute("drop table dq_result")
     make_dir(tmp_path, {"ok.error.sql": FILES["ok.error.sql"]})
     assert main(["run", "--checks-dir", str(tmp_path)]) == 2

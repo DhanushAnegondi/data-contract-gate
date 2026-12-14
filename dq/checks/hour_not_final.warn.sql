@@ -16,4 +16,8 @@ cross join event_watermark as e
 cross join finality as f
 where not h.final
     and e.event_ms - f.lateness_ms >= extract(epoch from h.hour) * 1000 + f.hour_ms
-order by h.wiki, h.hour
+union all
+select 'hourly_watermark_missing', cast(null as text), cast(null as timestamptz)
+where exists (select 1 from wiki_hourly)
+    and not exists (select 1 from job_watermark where job = 'hourly')
+order by wiki, hour

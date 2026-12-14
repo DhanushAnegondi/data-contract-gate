@@ -87,14 +87,14 @@ def test_hourly_vs_daily_returns_exactly_the_bad_key(pg, mutation, expected):
 def test_daily_stale_passes_with_a_day_that_has_no_daily_yet(pg):
     s.reconciled(pg)
     s.landing_file(pg, 4, "2026-12-11 00:00+00")
-    cols = ("rule_id", "day", "daily_max_file_id", "manifest_last_file_id")
+    cols = ("rule_id", "day", "daily_max_file_id", "compared_file_id")
     assert violations(pg, "daily_stale.warn.sql", *cols) == []
 
 
 def test_daily_stale_flags_a_manifest_file_newer_than_the_daily(pg):
     s.reconciled(pg)
     s.landing_file(pg, 3, f"{s.D10} 02:00+00")
-    cols = ("rule_id", "day", "daily_max_file_id", "manifest_last_file_id")
+    cols = ("rule_id", "day", "daily_max_file_id", "compared_file_id")
     assert violations(pg, "daily_stale.warn.sql", *cols) == expect(
         ("daily_older_than_manifest", DAY, 2, 3)
     )
@@ -162,12 +162,14 @@ def test_dlq_untriaged_age_flags_only_the_old_untriaged_key(pg):
     )
 
 
-OVERLAPS = ("consumer_id", "stream", "first_offset", "previous_last_offset")
+OVERLAPS = ("rule_id", "consumer_id", "stream", "first_offset", "previous_max_last_offset")
 
 
 def test_commit_overlaps_passes_gaps_because_stream_offsets_are_sparse(pg):
     for first, last in [(0, 9), (12, 19), (20, 29)]:
         s.commit(pg, "lander", "rc.clean", first, last)
+    s.commit(pg, "lander", "rc.v2", 0, 9, n=7)
+    s.commit(pg, "lander", "rc.v2", 10, 19, n=4)
     for first, last in [(0, 4), (5, 9)]:
         s.commit(pg, "validator", "rc.raw", first, last)
     s.commit(pg, "validator", "rc.v2", 100, 104)
@@ -180,8 +182,18 @@ def test_commit_overlaps_flags_a_commit_starting_at_or_before_the_previous_end(p
     s.commit(pg, "validator", "rc.raw", 0, 9)
     s.commit(pg, "validator", "rc.raw", 8, 15)
     assert violations(pg, "commit_overlaps.error.sql", *OVERLAPS) == expect(
-        ("lander", "rc.clean", 9, 9),
-        ("validator", "rc.raw", 8, 9),
+        ("offset_overlap", "lander", "rc.clean", 9, 9),
+        ("offset_overlap", "validator", "rc.raw", 8, 9),
+    )
+
+
+def test_commit_overlaps_reports_every_commit_inside_an_earlier_wide_one(pg):
+    s.commit(pg, "lander", "rc.clean", 0, 100, n=40)
+    s.commit(pg, "lander", "rc.clean", 10, 20, n=11)
+    s.commit(pg, "lander", "rc.clean", 30, 40, n=11)
+    assert violations(pg, "commit_overlaps.error.sql", *OVERLAPS) == expect(
+        ("offset_overlap", "lander", "rc.clean", 10, 100),
+        ("offset_overlap", "lander", "rc.clean", 30, 100),
     )
 
 
@@ -211,4 +223,63 @@ def test_landing_files_exist_flags_the_missing_file(pg, tmp_path, monkeypatch):
     assert run_py_check(pg) == (
         1,
         [{"rule_id": "landing_file_missing", "file_id": 2, "path": "gone.parquet"}],
+    )
+
+
+def test_hourly_vs_daily_fails_when_daily_exists_and_the_hourly_watermark_row_is_missing(pg):
+    s.landing_file(pg, 1, f"{s.D10} 00:00+00")
+    s.hourly(pg, "enwiki", f"{s.D10} 00:00+00", 4, 3, 1, 1, 3, 40)
+    s.daily(pg, "enwiki", s.D10, 999, 7, 2, 3, 5, 100, 1)
+    assert violations(pg, "hourly_vs_daily.error.sql", *RECON) == expect(
+        ("hourly_watermark_missing", None, DAY, None, None)
+    )
+
+
+def test_hourly_vs_daily_fails_for_a_due_day_with_hourly_rows_and_no_daily(pg):
+    s.reconciled(pg)
+    pg.execute("delete from wiki_daily")
+    pg.execute(
+        "update landing_file set max_event_ms = %s, max_produced_at_ms = %s",
+        (s.H0_MS + 176_400_000, s.H0_MS + 176_400_000),
+    )
+    assert violations(pg, "hourly_vs_daily.error.sql", *RECON) == expect(
+        ("daily_missing_for_due_day", None, DAY, None, None)
+    )
+
+
+def test_hourly_vs_daily_waits_for_the_daily_until_the_day_is_due(pg):
+    s.reconciled(pg)
+    pg.execute("delete from wiki_daily")
+    pg.execute(
+        "update landing_file set max_event_ms = %s, max_produced_at_ms = %s",
+        (s.H0_MS + 176_399_999, s.H0_MS + 176_399_999),
+    )
+    assert violations(pg, "hourly_vs_daily.error.sql", *RECON) == []
+
+
+STALE = ("rule_id", "day", "daily_max_file_id", "compared_file_id")
+
+
+def test_daily_stale_reports_the_days_hourly_vs_daily_skips(pg):
+    s.reconciled(pg)
+    s.ineligible_days(pg)
+    assert violations(pg, "daily_stale.warn.sql", *STALE) == expect(
+        ("daily_older_than_manifest", date(2026, 12, 8), 2, 6),
+        ("daily_ahead_of_hourly", date(2026, 12, 9), 5, 2),
+    )
+
+
+def test_daily_stale_reports_a_daily_when_the_hourly_watermark_row_is_missing(pg):
+    s.reconciled(pg)
+    pg.execute("delete from job_watermark")
+    assert violations(pg, "daily_stale.warn.sql", *STALE) == expect(
+        ("daily_without_hourly_watermark", DAY, 2, None)
+    )
+
+
+def test_hour_not_final_reports_hourly_rows_without_a_watermark_row(pg):
+    seed_finality(pg)
+    pg.execute("delete from job_watermark")
+    assert violations(pg, "hour_not_final.warn.sql", "rule_id", "wiki", "hour") == expect(
+        ("hourly_watermark_missing", None, None)
     )
