@@ -83,7 +83,7 @@ def evaluate(
         return verdicts
     table = pa.Table.from_pylist(rows)
     produced = pa.array(produced_at_ms, pa.float64())
-    for rule in sorted(rules, key=lambda r: r.id):
+    for rule in rules:
         col = table[rule.field]
         if pa.types.is_null(col.type):
             failed = range(len(rows)) if rule.check in NULL_FAILS else ()

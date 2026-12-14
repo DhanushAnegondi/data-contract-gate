@@ -13,8 +13,7 @@ import jsonschema
 MARKER = "<!-- contract-gate-explain -->"
 MODEL = "claude-sonnet-5-5"  # docs/sources/claude-api.md cl-1
 PROMPT_VERSION = "2"
-# USD per token, input and output. UNVERIFIED: no card in docs/sources/claude-api.md;
-# taken from the claude-api skill model table (cached 2026-11-03).
+# USD per token, input and output: platform.claude.com/docs/en/about-claude/pricing (2026-12-14)
 PRICES = {"claude-sonnet-5-5": (2e-6, 10e-6)}
 MAX_TOKENS = 2000
 TIMEOUT_S = 30.0

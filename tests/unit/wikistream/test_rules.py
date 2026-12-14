@@ -72,6 +72,16 @@ def test_evaluate_gives_each_row_its_first_failing_rule_in_id_order():
     assert got == [want for _, want in CASES]
 
 
+def test_the_first_failing_rule_is_the_lowest_id_whatever_the_contract_order():
+    def not_null(rule_id, field):
+        check = {"check": "not_null", "value": None}
+        quality = [{"id": rule_id, "engine": "dcg-validator", "implementation": check}]
+        return {"name": field, "quality": quality}
+
+    contract = {"schema": [{"properties": [not_null("R002", "b"), not_null("R001", "a")]}]}
+    assert rules.evaluate([{"a": None, "b": None}], [P], rules.load_rules(contract)) == ["R001"]
+
+
 def test_evaluate_compares_each_row_with_its_own_produced_at():
     produced = [P, (1_797_211_900 - 301) * 1000]
     assert rules.evaluate([row(), row()], produced, rules.load_rules(CONTRACT)) == [None, "R007"]
