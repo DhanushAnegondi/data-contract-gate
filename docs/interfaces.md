@@ -349,7 +349,8 @@ length_old int64 null, length_new int64 null, produced_at_ms int64`.
 }
 ```
 `outcome` and `exit` agree (pass 0, breaking 1, lint 2, infra 3). `class` is `Finding.failure_class`; `info` never
-changes the exit code and names no consumer (today only `INFO`: an old `contract.yaml` the history scan skipped).
+changes the exit code and names no consumer (today only `INFO`: an old `contract.yaml` the history scan skipped, or a removed contract that was not valid at
+base).
 
 Lint codes only `check` raises (they compare the whole tree or base with head):
 

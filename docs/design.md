@@ -201,7 +201,9 @@ report; an infrastructure error stops with exit 3:
    by a contract at base must still be declared by some contract at head (L15, also `check` only), whatever the
    directory: a move that keeps the subject passes, a move or deletion that drops it is a lint error unless the base
    contract's `sunsetDate` is on or before the run date and every base consumer without `internal: true` carries
-   `migrated_to` (section 7). A changed Protobuf contract
+   `migrated_to` (section 7). A moved directory is checked for identity and consumer drops against the base
+   directory that declared its subject. Removing a contract that was not valid on main (its YAML, customProperties
+   or consumers file has the wrong shape) is an `INFO` finding, not L15. A changed Protobuf contract
    must pass `buf build`, so a duplicate field number is a lint error (L05). Limit: lint does not compare logical types, so an ODCS
    `logicalType` that disagrees with the Avro `logicalType` passes lint; S03 catches a change to either one against a
    prior version. 20 malformed fixtures must all fail (result 3).
@@ -213,7 +215,8 @@ report; an infrastructure error stops with exit 3:
    the schema path that contract named then; consecutive equal snapshots collapsed. A head contract whose subject
    exists anywhere in the base tree uses that subject's history, so a moved or renamed directory keeps its old
    versions. Base consumers, base contract and base mode come from the subject's latest base snapshot, wherever its
-   directory was. A historical `contract.yaml` that does not parse into a mapping was never a version: the scan skips
+   directory was. A historical `contract.yaml` that does not parse into a mapping with a well-formed customProperties list,
+   or names no schemaFile, was never a version: the scan skips
    it and the report carries one `INFO` finding (class `info`, no effect on the exit code) naming the path and sha.
    Git main is the record of registered versions. An empty baseline is a bootstrap only for a subject
    absent from the whole base history. In CI the registry is an empty
