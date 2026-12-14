@@ -3,8 +3,7 @@ import hashlib
 import json
 import os
 import time
-from collections.abc import Iterable, Sequence
-from itertools import chain
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
 import httpx
@@ -17,6 +16,8 @@ from wikistream.schemas import SchemaCache, load_contract, v1_dir
 BATCH_MAX, BATCH_WAIT_S, STATE_EVERY_S = 100, 0.1, 1.0
 UNSAVED_MAX = 100_000
 PG_CONNECT_TIMEOUT_S = 5
+SSE_TIMEOUT_S = 60
+BACKOFF_FIRST_S, BACKOFF_MAX_S = 1, 60
 Message = tuple[bytes, dict[str, object]]
 
 
@@ -100,10 +101,27 @@ def _save(conn, dead: Sequence[Message], last_event_id: str | None) -> None:
             )
 
 
+def sse_events(url: str, headers: dict[str, str]) -> Iterator[tuple[str | None, str]]:
+    with httpx.stream("GET", url, headers=headers, timeout=SSE_TIMEOUT_S) as r:
+        r.raise_for_status()
+        event_id, data = None, []
+        for line in r.iter_lines():
+            if not line:
+                if data:
+                    yield event_id, "\n".join(data)
+                data = []
+                continue
+            field, _, value = line.partition(":")
+            if field == "id":
+                event_id = value.removeprefix(" ")
+            elif field == "data":
+                data.append(value.removeprefix(" "))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     argparse.ArgumentParser(prog="wikistream produce").parse_args(argv)
     try:
-        contract, props = load_contract(v1_dir())
+        _, props = load_contract(v1_dir())
         url, ua = os.environ["WIKI_SSE_URL"], os.environ["WIKI_UA"]
         schema = json.loads((v1_dir() / props["schemaFile"]).read_text())
         cache = SchemaCache(
@@ -125,49 +143,43 @@ def main(argv: Sequence[str] | None = None) -> int:
     ).fetchone()
     last_id = row[0] if row else None
     unsaved: list[Message] = []
-    saved, dirty = time.monotonic(), False
+    saved, dirty, delay = time.monotonic(), False, BACKOFF_FIRST_S
     while True:
         headers = {"User-Agent": ua, "Accept": "text/event-stream"}
         if last_id:
             headers["Last-Event-ID"] = last_id
-        lines, sse_id, started = [], None, time.monotonic()
+        batch, started = [], time.monotonic()
         try:
-            with httpx.stream("GET", url, headers=headers, timeout=60) as r:
-                for line in chain(r.iter_lines(), [None]):
-                    if line and line.startswith("id: "):
-                        sse_id = line[4:]
-                    elif line and line.startswith("data: "):
-                        lines.append(line[6:])
-                    if lines and (
-                        line is None
-                        or len(lines) >= BATCH_MAX
-                        or time.monotonic() - started >= BATCH_WAIT_S
-                    ):
-                        good, dead = encode_events(
-                            lines, schema_id, parsed, int(time.time() * 1000)
-                        )
-                        stream.publish_batch(dlq, dead)
-                        stream.publish_batch(raw_stream, good)
-                        last_id, lines, started = sse_id or last_id, [], time.monotonic()
-                        unsaved += dead
-                        if len(unsaved) > UNSAVED_MAX:
-                            lost = len(unsaved) - UNSAVED_MAX
-                            unsaved = unsaved[lost:]
-                            print(
-                                f"produce: WARN dropped {lost} unsaved dead letters, postgres down"
+            for event_id, data in sse_events(url, headers):
+                delay = BACKOFF_FIRST_S
+                batch.append(data)
+                if len(batch) >= BATCH_MAX or time.monotonic() - started >= BATCH_WAIT_S:
+                    good, dead = encode_events(batch, schema_id, parsed, int(time.time() * 1000))
+                    stream.publish_batch(dlq, dead)
+                    stream.publish_batch(raw_stream, good)
+                    last_id, batch, started = event_id or last_id, [], time.monotonic()
+                    unsaved += dead
+                    if len(unsaved) > UNSAVED_MAX:
+                        lost = len(unsaved) - UNSAVED_MAX
+                        unsaved = unsaved[lost:]
+                        print(f"produce: WARN dropped {lost} unsaved dead letters, postgres down")
+                    dirty = True
+                if dirty and time.monotonic() - saved >= STATE_EVERY_S:
+                    try:
+                        if conn.closed:
+                            conn = psycopg.connect(
+                                dsn, autocommit=True, connect_timeout=PG_CONNECT_TIMEOUT_S
                             )
-                        dirty = True
-                    if dirty and (line is None or time.monotonic() - saved >= STATE_EVERY_S):
-                        try:
-                            if conn.closed:
-                                conn = psycopg.connect(
-                                    dsn, autocommit=True, connect_timeout=PG_CONNECT_TIMEOUT_S
-                                )
-                            _save(conn, unsaved, last_id)
-                            unsaved, dirty = [], False
-                        except psycopg.OperationalError as e:
-                            print(f"produce: postgres down ({type(e).__name__}); rc.raw goes on")
-                        saved = time.monotonic()
+                        _save(conn, unsaved, last_id)
+                        unsaved, dirty = [], False
+                    except psycopg.OperationalError as e:
+                        print(f"produce: postgres down ({type(e).__name__}); rc.raw goes on")
+                    saved = time.monotonic()
+            reason = "ended"
+        except httpx.HTTPStatusError as e:
+            reason = f"HTTP {e.response.status_code}"
         except httpx.HTTPError as e:
-            print(f"produce: SSE cut ({type(e).__name__}); resume from {last_id}")
-            time.sleep(1)
+            reason = f"cut ({type(e).__name__})"
+        print(f"produce: SSE {reason}; retry in {delay}s from {last_id}")
+        time.sleep(delay)
+        delay = min(delay * 2, BACKOFF_MAX_S)
