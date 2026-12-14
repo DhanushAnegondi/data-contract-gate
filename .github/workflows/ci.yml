@@ -64,7 +64,7 @@ jobs:
         run: docker compose logs --tail=80 postgres rabbitmq registry
 
   gate:
-    needs: check
+    # Independent of check: a contract PR gets its gate verdict even when unit tests fail.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
