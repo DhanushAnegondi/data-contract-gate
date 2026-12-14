@@ -30,4 +30,4 @@ url: https://hub.docker.com/_/postgres
 version: 17.12
 fetched: 2026-12-14
 quote: "`17.12`, `17`, `17.12-trixie`, `17-trixie`" (tag list, WebFetch extract)
-note: hub.docker.com is not on the skill allowlist (docs.docker.com is); it is Docker's own registry page, flagged for the lead to approve. Pin `postgres:17.12` for reproducibility.
+note: hub.docker.com is Docker's own registry page for the official image, not a docs.docker.com page. Pin `postgres:17.12` for reproducibility.

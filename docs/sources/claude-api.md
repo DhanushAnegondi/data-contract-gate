@@ -17,7 +17,7 @@ fetched: 2026-12-14
 quote: "The request carries the schema in `output_config.format` with `type: "json_schema"`. SDK helpers set this for you."
 quote2: "Pass a [Pydantic](https://docs.pydantic.dev/) model to `client.messages.parse()`, the recommended method, as `output_format`."
 alt: "Strict tool use (`strict: true`): Guarantee schema validation on tool names and inputs."
-caveat: Sonnet 5.5 and Opus 5.5 reject forced tool_choice (400); this is why structured outputs or strict tools with auto are the route. That caveat comes from the claude-api skill, not a fetched page: UNSUPPORTED from fetched docs.
+caveat: Sonnet 5.5 and Opus 5.5 reject forced tool_choice (400); this is why structured outputs or strict tools with auto are the route. No fetched page states this caveat: unverified.
 
 ### cl-3 headers and API key
 claim: Direct HTTP needs Authorization Bearer (or legacy x-api-key), anthropic-version (example 2026-10-21) and content-type application/json; the SDK sends them.

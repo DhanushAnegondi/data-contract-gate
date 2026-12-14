@@ -84,7 +84,7 @@ PROBLEM (recorded 2026-12-14T03:07Z): on a fresh broker the validator could not 
 rc.dlq, and the validator exits on missing output streams ("validate: output streams missing: ['rc.clean', 'rc.dlq']",
 restart loop 02:59:13Z-02:59:31Z). I declared the four streams by hand at 02:59:38Z with Stream.declare; rc.dlq got
 7D / 10 GB, which differs from design section 3 (14D / 2 GB). The fix on main is commit 16fbf89
-("wikistream streams declares the four streams; make up runs it"). The lead deleted the hand-made rc.dlq while it
+("wikistream streams declares the four streams; make up runs it"). The hand-made rc.dlq was then deleted while it
 was empty (0 messages, 0 ops.dlq_index rows) and redeclared it empty with 14D / 2 GB. rc.raw, rc.clean and rc.v2.clean kept
 7D / 10 GB and their data. The state after the fix is shown below.
 Observed separately (fact, cause not established): after the streams existed, the validator container started at

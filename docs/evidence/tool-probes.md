@@ -1,10 +1,11 @@
-# M0 probes: facts the docs left open, settled by a real run (2026-12-14)
+# Tool probes: facts the docs left open, settled by a real run (2026-12-14)
 
 Versions: Apicurio Registry 3.4.0 (quay.io/apicurio/apicurio-registry:latest-release, Java 21), RabbitMQ 4.2.9
 (rabbitmq:4.2-management), pika 1.5.1.
 
 ## P1. Apicurio Confluent-compatible API and transitive compatibility
-Subject t1 set to FULL_TRANSITIVE. v1 = {a:int}; v2 = {a:int, b:string default "x"}; v3 = {a:int, b:string} (no default).
+Subject t1 set to FULL_TRANSITIVE. v1 = {a:int}; v2 = {a:int, b:string default "x"};
+v3 = {a:int, b:string} (no default).
 
 | Call | Result |
 |---|---|

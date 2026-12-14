@@ -1,20 +1,21 @@
-# DE-08 interfaces
+# Interfaces
 
-Status: proposed, amended after review. Design: `docs/design.md`. A change to a
-signature here is a change request to the lead, because two units code against it. Citations as in design.md;
-"unverified" = no card or probe yet.
+The command lines, settings, headers and module seams of the system as built. Design: `docs/design.md`. Citations as
+in design.md; "unverified" = no card or probe yet.
 
 ## 1. Entry points
 
 Every CLI target, in every package, is `def main(argv: Sequence[str] | None = None) -> int` (named `main` or
-`<verb>_main`): it parses `argv`, returns the exit code and never calls `sys.exit`. Each `__main__.py` does
-`sys.exit(target(sys.argv[2:]))`. Tests and the catalog scorer call targets in process with an argv list.
+`<verb>_main`): it parses `argv` and returns the exit code; an argparse usage error exits 2. Tests and the catalog
+scorer call targets in process with an argv list.
 
-`python -m wikistream <cmd>` dispatches through a static table in `src/wikistream/__main__.py`, each entry a
-`"module:function"` string imported lazily, so a unit owns only its module:
+`python -m wikistream <cmd>` looks `<cmd>` up in a static table in `src/wikistream/__main__.py`. Each entry is a
+`"module:function"` string. The dispatcher imports only that module, calls the target with the remaining arguments and
+exits with its return value. A missing or unknown `<cmd>` prints the usage line and exits 2.
 
 | cmd | target |
 |---|---|
+| streams | `wikistream.streams:main` |
 | produce | `wikistream.producer:main` |
 | validate | `wikistream.validator:main` |
 | replay | `wikistream.replay:main` |
@@ -30,8 +31,8 @@ Every CLI target, in every package, is `def main(argv: Sequence[str] | None = No
 | sunset-check | `wikistream.sunset:check_main` |
 | retire | `wikistream.sunset:retire_main` |
 
-`python -m contractgate <cmd>` (table in `src/contractgate/__main__.py`): `lint`, `check`, `register`,
-`catalog`, `explain` -> `contractgate.explain:main`. `python -m dqkit run`.
+`python -m contractgate <cmd>` uses the same dispatch (table in `src/contractgate/__main__.py`): `lint`, `check`,
+`register`, `catalog`, `explain`, each `contractgate.<cmd>:main`. `python -m dqkit run` calls `dqkit.runner:main`.
 Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>`, image `apache/spark:4.3.0` [sp-1].
 
 ## 2. CLI arguments and exit codes
@@ -41,17 +42,18 @@ Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>`, image `
 | `wikistream streams` | `[--prefix P]` (declares rc.raw, rc.clean, rc.dlq, rc.v2.clean with the retention of design section 3; `make up` runs it) | 0 declared or already equal; 3 a stream exists with other retention |
 | `wikistream produce` | none (env) | runs until stopped; 2 config |
 | `wikistream validate` | `--contract <dir>` | runs; 2 config; 4 fenced (advisory lock not granted, or the fenced commit inserted 0 rows) |
-| `wikistream replay` | `--contract <dir> --rule <id> [--fix <name>] [--limit N] [--dry-run] [--discard --note <text>]`; the rule id fixes the stage (P01 producer, R/D validator, T01 translator) | 0 done (prints published, still failing); 3 infra |
+| `wikistream replay` | `--contract <dir> --rule <id> [--fix ts_ms_to_s] [--limit N] [--dry-run] [--discard --note <text>]`; replays validator dead letters only (rule ids R and D) back to rc.clean; `--discard` marks rows of any rule, P01 and T01 included, without publishing | 0 done (prints published or discarded, still failing); 3 a rule id outside R and D without `--discard`, or infra |
 | `wikistream resume` | `--contract <id> --suppress-until <offset\|tail> --note <text>` (`tail` = `tail_offset('rc.raw') - 1`) | 0 closed; 1 no open halt |
 | `wikistream reconcile` | `--from A --to B` (rc.raw offsets, B exclusive) | 0 all delivered or in DLQ; 1 mismatch (prints missing, both, ledger gaps) |
 | `wikistream land` | none (env `LANDER_STREAM`) | runs; 4 fenced |
-| `wikistream hourly` | `[--once] [--rebuild --from-hour H --to-hour H]` | 0; 3 infra |
+| `wikistream hourly` | `[--once] [--rebuild --from-hour H --to-hour H]`; one runner at a time: a second one waits on the session lock | 0; 3 infra |
 | `wikistream daily-inputs` | `--day YYYY-MM-DD --out <list file>` | 0; 2 day not closed (event watermark < D + 2 d 01:00) |
 | `wikistream load-daily` | `--day D --input <dir> --max-file-id N` | 0; 2 bad input (no Parquet files, no `_SUCCESS` marker in `<dir>`, no rows, wrong columns) or N below the stored `max_file_id` of D |
+| `wikistream monitor` | `[--once]` (env `PG_DSN`, `CONTRACTS_DIR`; thresholds from the v1 contract) | runs; 0 after one cycle with `--once`; 2 `PG_DSN` or `CONTRACTS_DIR` missing, the contract file missing, or an SLA property missing; 3 Postgres error |
 | `wikistream translate` | `--from-contract <v1 dir> --to-contract <v2 dir>` | runs; 4 fenced |
 | `wikistream consumer-seen` | `--id <consumer> --contract <id> --major N` | 0 |
-| `wikistream sunset-check` | `--contract <id> [--today YYYY-MM-DD]` | 0 (alerts written, also a `warn` for each undeclared v1 reader); 2 config |
-| `wikistream retire` | `--contract <id> --major N` | 0 retired; 1 refused (before sunset, or a declared non-internal consumer lacks `migrated_to`) |
+| `wikistream sunset-check` | `--contract <id> [--today YYYY-MM-DD]` | 0 (alerts written through obskit `alert` and posted to `ALERT_WEBHOOK_URL` when new; also a `warn` for each undeclared v1 reader); 2 config |
+| `wikistream retire` | `--contract <id> --major N` | 0 retired (an `info` alert through obskit `alert`); 1 refused (before sunset, or a declared non-internal consumer lacks `migrated_to`) |
 | `contractgate lint` | `[--base <sha>] [paths]` | 0; 2 |
 | `contractgate check` | `--repo <dir> --base <sha> --head <sha> --out <dir> [--subject-prefix P]` | 0 pass; 1 breaking; 2 lint; 3 infra (see below) |
 | `contractgate register` | `--contract <dir>` (refuses unless on `main` with a clean tree) | 0 in sync after backfill; 1 409 incompatible [P1]; 3 drift or infra |
@@ -77,6 +79,13 @@ template note instead. A report with no findings, or outcome `pass`, also gets t
 before offset A, subtracts 60 s, and reads `rc.clean` from `offset_at(rc.clean, that time)` to the tail. With no such
 commit it reads from offset 0.
 
+Scripts that produced the captured evidence. They read the live stack and write nothing to it:
+
+| Script | Arguments and env | Output |
+|---|---|---|
+| `scripts/export_recompute.py` | `<out dir> <hour ISO> [<hour ISO> ...]`; env `PG_DSN`, `PG_ADMIN_DSN`, `RABBITMQ_URL`, `REGISTRY_URL`, `LANDING_DIR` | reads rc.raw from offset 0; writes `rc_raw_final_hours.jsonl` (records of those event hours, `user` replaced by a salted hash, `title` dropped) and `mart_wiki_hourly_final_hours.jsonl`; then scans Postgres text columns and landing Parquet for any raw user name it saw and prints the hit counts. `scripts/recompute_hourly.py` reads the two files |
+| `scripts/latency.py` | `<since ISO> <until ISO>`; env `PG_DSN`, `RABBITMQ_URL` | prints p50, p95, p99 and max milliseconds from the `produced_at_ms` header to the validator commit that covered each rc.raw record committed in that window |
+
 ## 3. Environment variables
 
 | Name | Used by | Value |
@@ -85,22 +94,27 @@ commit it reads from offset 0.
 | `RABBITMQ_URL` | producer, validator, replay, reconcile, lander, translator | `amqp://...@rabbitmq:5672/%2F` |
 | `REGISTRY_URL` | producer, validator, replay, translator, contractgate | `http://registry:8080/apis/ccompat/v7` [A2.1] |
 | `SCHEMA_CACHE_DIR` | producer, validator, replay, translator, lander | `/var/lib/dcg/schemas` (one `{id}.avsc` per schema id) |
-| `CONTRACTS_DIR` | all | `contracts` |
+| `CONTRACTS_DIR` | all services; required by the monitor, which reads its thresholds from the v1 contract | `contracts` |
 | `LANDING_DIR` | lander, hourly, daily | `/data/landing`; `ops.landing_file.path` is relative to it, each reader joins its own |
 | `LANDER_STREAM` | lander | `rc.clean` or `rc.v2.clean` |
 | `DCG_EDITOR_SALT` | lander | secret, >= 16 bytes, from `.env` (git-ignored) |
 | `WIKI_SSE_URL` | producer | `https://stream.wikimedia.org/v2/stream/recentchange` [wm-1] |
 | `WIKI_UA` | producer | `data-contract-gate/<version> (<contact>)` [wm-4] |
-| `ALERT_WEBHOOK_URL` | obskit | optional |
+| `ALERT_WEBHOOK_URL` | validator (halt page), monitor, sunset-check, retire, through obskit | optional; unset = alerts stay in `ops.alert` only |
 | `DQ_CHECKS_DIR` | dqkit | `dq/checks`; default for `--checks-dir`, one of the two is required |
-| `DQ_SEARCH_PATH` | dqkit | optional, comma list of schemas (spaces removed); sets the session `search_path` |
+| `DQ_SEARCH_PATH` | dqkit | required here: `ops,mart`. A comma list of schemas (spaces removed) that sets the session `search_path`. dqkit writes to an unqualified `dq_result`, so without it the insert fails and the run exits 2 |
 | `ANTHROPIC_API_KEY` | explain | optional [cl-4]; unset = explain skips |
 
-Host services start as `.venv/bin/python -m wikistream ...` or are stopped by the child PID: `uv run` does not forward SIGTERM to its Python child.
+Host services start as `.venv/bin/python -m wikistream ...` or are stopped by the child PID: `uv run` does not
+forward SIGTERM to its Python child.
 
-Tunables are constants in code, not env (one value each): batch 1,000 / 10 ms, idle tick 10 ms, prefetch 2,000,
-commit 1 s / 10,000, lander flush 60 s / 50,000, hourly loop 60 s. The lander prefetch equals its flush size (50,000). Breaker and lateness values come from the contract
-`slaProperties`. The monitor reads Postgres only (`ops.metric`, `ops.dlq_index`, `ops.consumer_version`).
+Tunables are constants in code, not env (one value each): producer batch 100 / 100 ms, producer reconnect wait 1 s
+doubling to 60 s, validator batch 1,000 / 10 ms, idle tick 10 ms, prefetch 2,000, commit 1 s / 10,000, lander flush
+60 s / 50,000, hourly loop 60 s, monitor poll 60 s, halt check 30 s. The lander prefetch equals its flush size
+(50,000). Breaker and lateness values come from the contract `slaProperties`. The monitor reads its thresholds from
+the v1 contract when it starts (`latency`, `warnViolationRate`, `dlqTriage`, `timeOfAvailability` and the `user`
+`nullValues` rule); the DLQ depth limit 1,000 is a constant. Its data comes from Postgres only (`ops.metric`,
+`ops.stream_commit`, `ops.dlq_index`, `mart.wiki_hourly`).
 
 ## 4. Message headers
 
@@ -180,15 +194,16 @@ undone inside `decode` (option or conversion unverified, covered by the broker t
   call time, so it returns at the tail and never waits for new records. A `start` below the first retained offset
   begins at the first retained one (unverified, covered by the broker tests). Acks internally on its own channel.
 - `offset_at`: the offset of the first message at or after `ts_s` (epoch seconds, cut to whole seconds); the tail
-  offset when no message is that new or the stream gives none within `FIRST_DELIVERY_S` = 2.0 s (measured 4.1 s in total on an empty stream, since the
-  tail offset is then read too).
+  offset when no message is that new or the stream gives none within `FIRST_DELIVERY_S` = 2.0 s (measured 4.1 s in
+  total on an empty stream, since the tail offset is then read too).
 - `tail_offset`: the offset the next published message will get (exclusive end now). Mechanism unverified [rmq-8];
-  The broker tests prove it. Waits `FIRST_DELIVERY_S` = 2.0 s for the first delivery (an empty stream costs
+  the broker tests prove it. Waits `FIRST_DELIVERY_S` = 2.0 s for the first delivery (an empty stream costs
   2.0 s), then drains the last chunk until `CHUNK_DRAIN_S` = 2.0 s after that first delivery or 0.2 s of quiet.
 - `publish_batch`: publishes every message in order, then waits once for all confirms [rmq-6]; returns only when all
-  are confirmed. It waits until every message is acked, nacked or returned, so a reused `Stream` is clean. Any nack, return or timeout raises `PublishNotConfirmed`, a lost connection `BrokerUnavailable`; the caller
-  then treats the whole batch as unpublished and retries it (readers dedup on `event_id`). pika's BlockingConnection
-  waits per message in confirm mode; the mechanism is proven against the p99 < 20 ms SLO by a measured test.
+  are confirmed. It waits until every message is acked, nacked or returned, so a reused `Stream` is clean. Any nack,
+  return or timeout raises `PublishNotConfirmed`, a lost connection `BrokerUnavailable`; the caller then treats the
+  whole batch as unpublished and retries it (readers dedup on `event_id`). pika's BlockingConnection waits per
+  message in confirm mode; the mechanism is proven against the p99 < 20 ms SLO by a measured test.
 - `ack(tag)`: acks every delivery up to `tag` on the consuming channel (multiple); credit only, stores no position.
 - Any call may raise `BrokerUnavailable`: transient; stop, back off, never dead-letter.
 
@@ -230,6 +245,13 @@ class Breaker:
 # wikistream.landing: pure
 def to_landing_row(record: dict, major: int, src_offset: int, produced_at_ms: int, salt: bytes) -> dict
 
+# wikistream.ledger: the offset ledger of the validator, lander and translator
+def lock(dsn: str, consumer: str, stream: str, held: psycopg.Connection | None = None) -> psycopg.Connection | None
+def next_offset(conn: psycopg.Connection, consumer: str, stream: str) -> int
+def insert_commit(conn: psycopg.Connection, consumer: str, stream: str, first: int, last: int, *,
+                  n_in: int, n_out: int, n_dlq: int) -> bool
+def heartbeat(conn: psycopg.Connection, consumer: str, contract: str, major: int) -> None
+
 # wikistream.hourly: pure core beside its shell
 def hourly_rows(table: pa.Table) -> list[dict]
 
@@ -260,9 +282,19 @@ def missing_values(subject: str, expected: set[str], seen: set[str]) -> Result  
 def record(conn, results: Sequence[Result]) -> None
 def alert(conn, alert: Alert, webhook_url: str | None = None) -> bool
 def resolve(conn, dedup_key: str) -> bool  # closes the open alert with this key; True if one was closed
+def notify(url: str, a: Alert) -> None  # POST as JSON, header Idempotency-Key = dedup_key; a failure is logged
 
-# wikistream.monitor (not in obskit): one pass of the monitor
-def cycle(conn: psycopg.Connection, now: datetime, webhook_url: str | None = None) -> None  # collect, record, publish, commit
+# wikistream.monitor (not in obskit): thresholds from the contract, one pass of the monitor
+@dataclass(frozen=True, slots=True)
+class Limits:
+    freshness_s: int
+    null_user_pct: float
+    violation_warn_pct: float
+    dlq_triage_s: int
+    final_after_ms: int
+def limits(contract: dict) -> Limits  # KeyError when an SLA property is missing
+def cycle(conn: psycopg.Connection, now: datetime, limit: Limits,
+          webhook_url: str | None = None) -> None  # collect, record, publish, commit
 
 # dqkit
 @dataclass(frozen=True, slots=True)
@@ -283,15 +315,15 @@ class PriorVersion:
     schema_text: str
     contract: dict
 @dataclass(frozen=True, slots=True)
-class Finding:
+class Finding:  # positional: check, contract, failure_class, message; the rest keyword-only, default None
     check: str
     contract: str
-    field: str | None
-    direction: Literal["backward", "forward", "both"] | None
-    baseline_version: int | None
+    field: str | None = None
+    direction: Literal["backward", "forward", "both"] | None = None
+    baseline_version: int | None = None
     failure_class: Literal["breaking", "lint", "infra", "info"]
-    old: str | None
-    new: str | None
+    old: str | None = None
+    new: str | None = None
     message: str
 @dataclass(frozen=True, slots=True)
 class StepRun:
@@ -311,11 +343,22 @@ class GateReport:
     affected: list[dict]
 def schema_format(contract: dict) -> Literal["avro", "protobuf"]
 def lint(contract_dir: Path, odcs_schema: dict, base_contract: dict | None) -> list[Finding]
-def prior_versions(repo: Path, ref: str, contract_dir: Path) -> list[PriorVersion]
+@dataclass(frozen=True)
+class DirRevision:
+    version: int
+    sha: str
+    contract_dir: Path
+@dataclass(frozen=True)
+class History:
+    versions: list[PriorVersion]
+    dir_revisions: list[DirRevision]
+    skipped: dict[Path, str]  # contract.yaml path -> first sha where it was not a valid contract
+def subject_history(repo: Path, ref: str, subject: str) -> History
 def registry_check(registry_url: str, subject: str, mode: str, prior: list[PriorVersion], new: str) -> list[Finding]
 def resolve(prior: list[PriorVersion], new: str) -> list[Finding]
-def buf_breaking(repo: Path, contract_dir: Path, prior: list[PriorVersion]) -> list[Finding]
-def semantic_diff(old: dict, new: dict, consumers: dict) -> list[Finding]
+def buf_build(head_root: Path, contract_dir: Path) -> list[Finding]
+def buf_breaking(repo: Path, revisions: list[DirRevision], head_dir: Path) -> list[Finding]
+def semantic_diff(old: PriorVersion, new: PriorVersion, consumers: dict) -> list[Finding]
 def affected(findings: Sequence[Finding], base_consumers: dict, head_consumers: dict) -> list[dict]
 def render(report: GateReport) -> str
 def exit_code(findings: Sequence[Finding]) -> int
@@ -346,16 +389,17 @@ length_old int64 null, length_new int64 null, produced_at_ms int64`.
   "base_sha": "40-hex", "head_sha": "40-hex",
   "started_at": "ISO-8601 UTC", "duration_ms": 0,
   "steps": [{"step": "format | lint | history | REG | RES | BUF | semantic | affected", "ran": true, "duration_ms": 0}],
-  "findings": [{"check": "REG | RES | BUF | S01..S07 | L<nn> | INFRA | INFO", "contract": "wiki-recentchange", "field": "bot or null",
-                "direction": "backward | forward | both | null", "baseline_version": 1, "class": "breaking | lint | infra | info",
-                "old": "text or null", "new": "text or null", "message": "text"}],
+  "findings": [{"check": "REG | RES | BUF | S01..S07 | L<nn> | INFRA | INFO", "contract": "wiki-recentchange",
+                "field": "bot or null", "direction": "backward | forward | both | null", "baseline_version": 1,
+                "class": "breaking | lint | infra | info", "old": "text or null", "new": "text or null",
+                "message": "text"}],
   "affected": [{"id": "lander", "owner": "wiki-ingest", "contact": "wiki-ingest-oncall", "fields_hit": ["bot"],
                 "reason": "field | whole_record | no_field"}]
 }
 ```
 `outcome` and `exit` agree (pass 0, breaking 1, lint 2, infra 3). `class` is `Finding.failure_class`; `info` never
-changes the exit code and names no consumer (today only `INFO`: an old `contract.yaml` the history scan skipped, or a removed contract that was not valid at
-base).
+changes the exit code and names no consumer (today only `INFO`: an old `contract.yaml` the history scan skipped, or
+a removed contract that was not valid at base).
 
 Lint codes only `check` raises (they compare the whole tree or base with head):
 

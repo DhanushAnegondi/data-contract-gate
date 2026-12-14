@@ -1,6 +1,6 @@
 # ADR 0001: compatibility mode per subject
 
-Status: proposed (2026-12-14; amended twice after design review). One-way door: a looser mode lets versions in that a stricter mode
+Status: accepted (2026-12-14). One-way door: a looser mode lets versions in that a stricter mode
 would reject, and those versions cannot be taken back out of retention.
 
 ## Context

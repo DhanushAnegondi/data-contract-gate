@@ -1,6 +1,8 @@
 [project]
 name = "data-contract-gate"
 version = "0.1.0"
+description = "Data contracts and a schema evolution gate on the Wikimedia recentchange stream"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pika>=1.5.1",

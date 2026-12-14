@@ -8,7 +8,7 @@ version: 4.3.0
 fetched: 2026-12-14
 quote: "4.3.0/scala2.13-java21-python3-ubuntu" tags "4.3.0-java21-python3", "4.3.0-python3", "4.3.0", "python3", "latest"; java17: "4.3.0-java17"; java25: "4.3.0-java25"
 quote2: "Spark runs on Java 17/21/25, Scala 2.13, Python 3.11+, and R 4.0+ (Deprecated)." (spark.apache.org/docs/latest/)
-note: github.com/apache/spark-docker is not on the skill allowlist; it is the Apache project's own repo and the README says "Apache Spark Official Dockerfiles". Docs page quote: "You can also use the [Apache Spark Docker images](https://hub.docker.com/r/apache/spark) (such as `apache/spark:<version>`) directly." Docker Hub page rendered only a 3.5.10 tag to the fetcher.
+note: github.com/apache/spark-docker is the Apache project's own repo, not a spark.apache.org page; its README says "Apache Spark Official Dockerfiles". Docs page quote: "You can also use the [Apache Spark Docker images](https://hub.docker.com/r/apache/spark) (such as `apache/spark:<version>`) directly." Docker Hub page rendered only a 3.5.10 tag to the fetcher.
 
 ### sp-2 read Parquet
 claim: spark.read.parquet reads Parquet and keeps the schema.

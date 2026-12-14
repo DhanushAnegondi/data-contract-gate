@@ -15,6 +15,25 @@ One edit from the stream to a mart row. Every value is from [record-journey.json
 fixture edit). Source: [dataflow.html](docs/demo/dataflow.html); a click-through version is
 [whiteboard.html](docs/demo/whiteboard.html) (open it from a clone; GitHub does not render it).
 
+## Quick start
+
+You need Docker with Compose v2, GNU make, [uv](https://docs.astral.sh/uv/), git and Node (for `npx`). These commands
+install the locked environment, start Postgres and the schema registry, run the lint and unit tests, and run the gate
+on the 12 held-back catalog cases.
+
+```bash
+git clone https://github.com/DhanushAnegondi/data-contract-gate && cd data-contract-gate
+uv sync --locked
+cp .env.example .env
+docker compose up -d --wait postgres registry
+make check
+uv run python -m contractgate catalog tests/catalog/heldback --out /tmp/dcg-catalog
+```
+
+The last command prints one gate result per case, for example `contractgate check: breaking, 4 findings, exit 1`, and
+then the score: `{'tp': 6, 'tn': 6, 'fp': 0, 'fn': 0, 'errors': 0}`. The result of each case is in
+`/tmp/dcg-catalog/score.json`. To run the live pipeline, see [Run it](#run-it).
+
 ## At a glance
 
 Main live window: 2026-12-14, 2 h 15 min, one host, 8 logical cores, 16 GB of RAM. Some rows come from drills, a labeled
@@ -75,8 +94,9 @@ code. Example: [drill-field-removed.txt](docs/evidence/live/drill-field-removed.
 ![Validator split: a live run read 265,403 records, 265,397 went to rc.clean and 6 to rc.dlq (rule R008); a drill with timestamps in milliseconds sent 1,224 to rc.dlq with rule R006; the validator paused and recorded a page-severity alert](docs/figures/validator-split.png)
 
 The validator splits the stream. A record that breaks a rule goes to `rc.dlq` with the id of the first failing rule.
-When the failure rate crosses the contract limit, the validator pauses and records a page-severity alert for the owner;
-it attempts webhook delivery when configured. In the live run 6 of 265,403 records failed, all by rule R008 (event time
+When the failure rate crosses the contract limit, the validator pauses and records a page-severity alert for the owner.
+While it is paused, it posts the page to the webhook every 30 s when one is configured, so a failed delivery is sent
+again. In the live run 6 of 265,403 records failed, all by rule R008 (event time
 more than 86,400 s before the producer time).
 
 ![Commits and reconciliation: the validator reads rc.raw offsets and waits for broker confirmation separately for each nonempty batch of dead letters and clean records, then commits progress in ops.stream_commit in one Postgres transaction; reconciliation finds 265,397 unique clean source offsets and 6 indexed dead-letter offsets among 265,403 raw offsets, with none missing](docs/figures/exactly-once-ledger.png)
@@ -87,6 +107,10 @@ commit, it can republish records after the last committed offset. The lander can
 jobs count each `event_id` once per hour or day. `wikistream reconcile` compares raw source offsets with the clean
 stream and the dead-letter index. It reports missing or conflicting outcomes and gaps in the commit table.
 
+The producer saves the SSE id of its last published event once a second. When the stream ends, breaks or answers with
+an HTTP error, the producer reconnects from that id. It waits 1 s before the first retry and doubles the wait up to
+60 s. A reconnect can send an event again; the readers count each `event_id` once.
+
 ![Hour finality: hour H is final when the watermark minus 10 minutes is at or past H plus 1 hour; at watermark 05:21:28 the 04:00 hour is final with 112,269 events and the 05:00 hour is still open](docs/figures/hour-finality.png)
 
 Hours close by event time, not by the clock. The watermark is the latest landed event time, each file's latest event
@@ -94,12 +118,18 @@ time capped at its latest producer timestamp. An hour is final when the watermar
 Final is a readiness flag: late records can still revise a final hour. The live run closed 03:00 with 113,249 events and
 04:00 with 112,269. The partial 02:00 hour holds 291 events: the producer started at 02:59 UTC.
 
+The hourly job rebuilds each changed hour from its Parquet files with pyarrow. A Postgres session lock lets one hourly
+runner write at a time; a second runner waits. The hourly container has a 768 MiB memory limit. The measured peak is
+581 MiB for an hour of 1.55 M rows; the design peak is 1.8 M rows in one hour.
+
 ![Expand and contract: the translator turns v1 records into the v2 subject and stream, 276,000 records with 0 dead letters; consumers move to v2 by list; the v1 sunset date is 2027-03-14](docs/figures/expand-contract.png)
 
 A breaking change ships as a new major version. In expand and contract, v1 and v2 run side by side while readers move,
 and a translator feeds v2. From the sunset date, the retirement command lets external v1 support end once every
-remaining external consumer is marked as migrated; a pull request records it. The live run verified the v2 feed, not a
-reader cutover or a retirement.
+remaining external consumer is marked as migrated; a pull request records it. For consumers that still read v1,
+`wikistream sunset-check` sends warn alerts in the 7 days before the sunset date and page alerts from that date. The
+alerts go through obskit to `ops.alert` and to the webhook. The live run verified the v2 feed, not a reader cutover or
+a retirement.
 
 ![Record journey: the same edit as in the animation, from SSE JSON through Avro wire bytes with schema id 882, rules R001 to R010, a Parquet row and a mart row](docs/figures/record-journey.png)
 
@@ -139,8 +169,10 @@ here is `FULL_TRANSITIVE`: a new version must be readable by every earlier versi
 ## Libraries
 
 Two small libraries live in this repository and import nothing from the pipeline code
-([design.md, section 10](docs/design.md#10-module-layout-one-owner-per-path)). Another project can use them as a
-dependency (`pip install` from a clone, or a `uv` path dependency) and import `obskit` or `dqkit`.
+([design.md, section 10](docs/design.md#10-module-layout)). Another project can use them as a dependency
+(`pip install` from a clone, or a `uv` path dependency) and import `obskit` or `dqkit`. Neither library creates its
+tables. Here [sql/migrations/0002_ops.sql](sql/migrations/0002_ops.sql) creates `ops.alert`, `ops.metric` and
+`ops.dq_result`; another project must create the same tables.
 
 - **`obskit`** holds pure checks that return a `Result` (`freshness`, `null_rate`, `violation_rate`, `dlq_age`,
   `dlq_depth`, `gap_count`, `missing_values`), the `gaps` helper, three database writers (`record`, `alert`, `resolve`),
@@ -152,8 +184,9 @@ dependency (`pip install` from a clone, or a `uv` path dependency) and import `o
   error or a database failure. It writes to `dq_result` on the session search path.
 
 Two settings point `dqkit` at another project: `DQ_CHECKS_DIR` (the folder of check files; here `dq/checks`) and
-`DQ_SEARCH_PATH` (a comma list of schemas for the session; here `ops,mart`, so results go to `ops.dq_result`). `PG_DSN`
-names the database.
+`DQ_SEARCH_PATH` (a comma list of schemas for the session; here `ops,mart`, so results go to `ops.dq_result`).
+`DQ_SEARCH_PATH` is required: without it the insert into `dq_result` fails and the run exits 2. `PG_DSN` names the
+database.
 
 ## Claude explain
 
@@ -163,20 +196,20 @@ it skipped, writes no note and exits 0. With a key, it can reuse a cached note. 
 missing or the API call fails, it writes a template note. The CI step is `continue-on-error`.
 
 The note is scored by code graders on 6 labeled cases, repeated 3 times, in
-[the second run](tests/evals/explain/results/live-2026-12-14-fix1.json) (prompt version 2): all 3 runs passed all 6 cases, and
-each of the 7 graders passed 18 of 18. Across the 18 notes, the mean API cost was about 0.0082 USD per note and the
-median generation time 4.14 s. Six cases is a small set. In them, each note's affected-consumer list matched the gate
-report, and no note held a string that the case forbade. That does not show that every note is right.
+[the second run](tests/evals/explain/results/live-2026-12-14-fix1.json) (prompt version 2): all 3 runs passed all 6
+cases, and each of the 7 graders passed 18 of 18. Across the 18 notes, the mean API cost was about 0.0082 USD per
+note and the median generation time 4.14 s. Six cases is a small set. In them, each note's affected-consumer list
+matched the gate report, and no note held a string that the case forbade. That does not show that every note is right.
 
 ## Results
 
 | Target | Measured | Evidence |
 |---|---|---|
 | Raw offsets accounted for in the checked range | 265,403 = 265,397 + 6, 0 missing | [reconcile.txt](docs/evidence/live/reconcile.txt) |
-| Hourly mart rows match a recompute for three captured hours | 399 of 399 rows match an independent recompute; 126,488 edits and 225,809 events across the 3 final hours (02:00 partial) | [recompute.md](docs/evidence/live/recompute.md) |
+| Hourly mart rows match a recompute for three captured hours | 399 of 399 rows match an independent recompute; 126,488 edits and 225,809 events across the 3 final hours (02:00 partial) | [recompute.md](docs/evidence/live/recompute.md); inputs from [export_recompute.py](scripts/export_recompute.py) |
 | Hours become final by event time | 02:00 partial (291 events), 03:00 113,249, 04:00 112,269 | [run-snapshots.txt](docs/evidence/live/run-snapshots.txt) |
 | The gate catches breaking changes | 60 of 60 development and 12 of 12 held-back cases scored correctly; 0 false passes, 0 false blocks | [catalog README](docs/evidence/catalog/README.md) |
-| Latency from producer batch encoding to validator commit | p50 (median) 515 ms, p99 (99th percentile) 1,009 ms, live | [perf.txt](docs/evidence/live/perf.txt) |
+| Latency from producer batch encoding to validator commit | p50 (median) 515 ms, p99 (99th percentile) 1,009 ms, live | [perf.txt](docs/evidence/live/perf.txt), measured with [latency.py](scripts/latency.py) |
 | Validator throughput | 4,943 / 6,439 / 8,185 records/s on three synthetic runs alongside the live pipeline; median about 8,000 across six synthetic runs with the live pipeline stopped | [perf.txt](docs/evidence/live/perf.txt), [perf-validator.md](docs/evidence/perf-validator.md) |
 | The daily job refuses an open day | exit 2; 0 rows compared; a closed live day was not run | [daily.txt](docs/evidence/live/daily.txt) |
 | Registry outage | 107 records committed during a 3.2 s stop | [drill-registry-outage.txt](docs/evidence/live/drill-registry-outage.txt) |
@@ -219,6 +252,7 @@ Prerequisites: Docker with Compose v2, GNU make, [uv](https://docs.astral.sh/uv/
 `buf`). Python 3.12 or newer.
 
 ```bash
+uv sync --locked                  # the Python environment from uv.lock
 cp .env.example .env              # dev-only passwords; set WIKI_UA to a contact for Wikimedia
 make up                           # Postgres, RabbitMQ, Apicurio; builds the app image; creates the streams
 make migrate                      # schemas and tables
@@ -236,6 +270,9 @@ Run the demo after the hourly mart shows a final hour and the validator has comm
 wait depends on event times and feed activity. `make run` does not start the translator: start `wikistream translate` as
 in [interfaces.md](docs/interfaces.md), with the app environment from [compose.yaml](compose.yaml).
 
+Run `make demo` from the checkout that started the stack. The app services bind-mount `./data/landing` from that
+checkout. In another clone the folder is empty, so the `landing_files_exist` check fails.
+
 ## Tests and CI
 
 | Command | Runs | Result |
@@ -244,11 +281,12 @@ in [interfaces.md](docs/interfaces.md), with the app environment from [compose.y
 | `uv run pytest tests/integration/test_<name>.py -q`, once per file, without `test_stack_volumes.py` | Real Postgres, RabbitMQ, Apicurio and the Spark daily job | 96 passed, 1 skipped across 11 files, run 2026-12-14 at `ab6231e` ([integration-tests.txt](docs/demo/integration-tests.txt)); `test_stack_volumes.py` restarts the stack and was not run |
 | `uv run python -m contractgate catalog tests/catalog/cases --out <dir>` | The gate on 60 labeled cases | [catalog README](docs/evidence/catalog/README.md) |
 
-[ci.yml](.github/workflows/ci.yml) has four jobs. `check` starts Postgres and Apicurio and runs ruff and the unit tests. `integration` starts Postgres,
-RabbitMQ and Apicurio with Compose and runs `pytest tests/integration -m integration` without `test_daily.py` (Spark);
-the perf test skips because `RUN_PERF` is unset. `gate` checks the contract against a temporary registry, writes the
-report to the job summary, comments on same-repository pull requests and runs the optional explain step. `ci-gate` fails
-unless the other three jobs succeeded. Actions are pinned to commit SHAs. No CI run is linked here.
+[ci.yml](.github/workflows/ci.yml) has four jobs. `check` starts Postgres and Apicurio and runs ruff and the unit tests.
+`integration` starts Postgres, RabbitMQ and Apicurio with Compose and runs `pytest tests/integration -m integration`
+without `test_daily.py` (Spark); the perf test skips because `RUN_PERF` is unset. `gate` checks the contract against a
+temporary registry, writes the report to the job summary, comments on same-repository pull requests and runs the
+optional explain step. `ci-gate` fails unless the other three jobs succeeded. Actions are pinned to commit SHAs. No CI
+run is linked here.
 
 ## Repository layout
 
@@ -261,7 +299,7 @@ unless the other three jobs succeeded. Actions are pinned to commit SHAs. No CI 
 | `dq/checks/` | The 7 check files |
 | `sql/migrations/`, `docker/`, `compose.yaml` | Schema, images, the stack |
 | `spark/` | The daily job |
-| `scripts/` | `demo.sh`, `drill.py`, `perf_validator.py`, `recompute_hourly.py`, `clean_dev_subjects.py` |
+| `scripts/` | `demo.sh`, `drill.py`, `perf_validator.py`, `export_recompute.py`, `recompute_hourly.py`, `latency.py`, `clean_dev_subjects.py` |
 | `tests/` | `unit/`, `integration/`, `catalog/` (labeled cases), `lint_fixtures/`, `evals/explain/` |
 | `docs/design.md`, `docs/interfaces.md`, `docs/adr/` | Design, interfaces, 4 decision records |
 | `docs/evidence/` | Captured runs: `live/`, `catalog/`, probes, perf |

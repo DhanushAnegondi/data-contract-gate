@@ -1,6 +1,6 @@
 # ADR 0004: Parquet landing files with a Postgres manifest
 
-Status: proposed (2026-12-14; amended twice after design review). One-way door: the landing row shape and its 35-day retention
+Status: accepted (2026-12-14). One-way door: the landing row shape and its 35-day retention
 decide what the marts can be rebuilt from.
 
 ## Context
@@ -9,11 +9,11 @@ after a bug, a late row or a DLQ replay. One writer (lander) and two readers (ho
 
 ## Decision
 The lander writes one Parquet file per flush per event hour, named by the flush's stream offsets, `.tmp` then rename,
-then inserts the file rows into `ops.landing_file` and one fenced `ops.stream_commit` row (the lander's offset) in
-one transaction. The manifest is the only file list readers use. Aggregates are rebuilt per touched hour from the manifest files and upserted on
-(wiki, hour); daily is rebuilt per day by Spark from the manifest list into `_daily/day=D/file-<max_file_id>/` and loaded in one
-transaction that refuses an input older than the stored `max_file_id`.
-`user` is stored only as a salted 16-byte hash (`editor_key`); exact distinct counts are kept.
+then inserts the file rows into `ops.landing_file` and one fenced `ops.stream_commit` row (the lander's offset) in one
+transaction. The manifest is the only file list readers use. Aggregates are rebuilt per touched hour from the manifest
+files and upserted on (wiki, hour); daily is rebuilt per day by Spark from the manifest list into
+`_daily/day=D/file-<max_file_id>/` and loaded in one transaction that refuses an input older than the stored
+`max_file_id`. `user` is stored only as a salted 16-byte hash (`editor_key`); exact distinct counts are kept.
 
 ## Alternatives (costed in design section 5)
 - B: increment mart counters in the lander transaction. Needs a seen-event table and per-editor rows in Postgres

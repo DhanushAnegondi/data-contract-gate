@@ -75,7 +75,7 @@ claim: SUPPORTED WITH CORRECTION. The 1.12.0 spec does not say "must match the f
 url: https://avro.apache.org/docs/1.12.0/specification/#schema-declaration (record field `default`)
 quote: "Default values for union fields correspond to the first schema that matches in the union."
 quote: "the type of the default value must match with one element of the union."
-status: the strict form of the brief claim ("must match the first branch") is UNSUPPORTED on this page. Pages checked: avro.apache.org/docs/1.12.0/specification/. Convention only: put the default's branch first (e.g. ["null","string"] with default null).
+status: the strict form of the claim ("must match the first branch") is UNSUPPORTED on this page. Pages checked: avro.apache.org/docs/1.12.0/specification/. Convention only: put the default's branch first (e.g. ["null","string"] with default null).
 
 ### A5.7 union resolution
 claim: Reader union: the first reader branch that matches the writer's schema is used; none match is an error.
