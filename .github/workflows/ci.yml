@@ -1,0 +1,151 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: no token scope by default, each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY_URL: http://localhost:8080/apis/ccompat/v7
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # Makefile target: ruff check, ruff format --check, pytest tests/unit
+      - run: make check
+
+  integration:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # Compose, not `services:`. docker/migrate.sh and the tests run `docker exec dcg-postgres`
+      # and `docker compose`, the registry needs the `apicurio` database that
+      # docker/postgres-init creates, and a service container can set neither a name nor a mount.
+      # Same images and healthchecks as compose.yaml (postgres 17.12, rabbitmq 4.4.1,
+      # apicurio 3.4.0 on SQL storage). .env.example holds dev-only values.
+      - run: cp .env.example .env
+      - run: docker compose up -d --wait postgres rabbitmq registry
+      - run: bash docker/migrate.sh
+      # test_m14_daily.py runs the Spark 4.3 container (about 1 GB image, JVM): on demand only.
+      # perf tests skip themselves without RUN_PERF=1. No integration test calls Wikimedia.
+      - run: uv run pytest tests/integration -m integration --ignore=tests/integration/test_m14_daily.py -q
+      - if: failure()
+        run: docker compose logs --tail=80 postgres rabbitmq registry
+
+  gate:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write # the PR comment only
+    env:
+      # true/false only; the key itself goes to the explain step alone.
+      HAS_LLM_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+      OUT: ${{ github.workspace }}/gate-out
+    services:
+      # Throwaway registry, in-memory storage (Apicurio 3 default): the gate registers the prior
+      # versions itself (docs/design.md section 6), so nothing needs to persist and no postgres is needed.
+      registry:
+        image: quay.io/apicurio/apicurio-registry:3.4.0
+        ports: ["8080:8080"]
+        options: >-
+          --health-cmd "curl -fsS http://localhost:9000/health/ready"
+          --health-interval 10s --health-timeout 5s --health-retries 18 --health-start-period 20s
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # a shallow clone makes the gate exit 3 (docs/design.md section 6)
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: contract gate
+        id: gate
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # PR: the target branch. Push to main: the first parent, the main before this merge.
+          base=${BASE_REF:+origin/$BASE_REF}
+          mkdir -p "$OUT"
+          code=0
+          uv run python -m contractgate check --repo . --base "${base:-HEAD^1}" --head HEAD --out "$OUT" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ ! -f "$OUT/gate-comment.md" ] || cp "$OUT/gate-comment.md" "$GITHUB_STEP_SUMMARY"
+      - name: explain (only with the ANTHROPIC_API_KEY secret)
+        # Advisory only: a failure here must not hide the gate comment or decide the job.
+        # The key reaches PR code on same-repo branches; only trusted writers push branches here.
+        if: github.event_name == 'pull_request' && env.HAS_LLM_KEY == 'true' && hashFiles('gate-out/gate-report.json') != ''
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          uv sync --locked --extra llm
+          uv run python -m contractgate explain --report "$OUT/gate-report.json" --out "$OUT/explain.md"
+      - name: PR comment
+        # Fork PRs get a read-only token; they still have the job summary.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && hashFiles('gate-out/gate-comment.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          cat "$OUT/gate-comment.md" > "$OUT/body.md"
+          [ ! -f "$OUT/explain.md" ] || { echo; cat "$OUT/explain.md"; } >> "$OUT/body.md"
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- contract-gate -->"))) | .id][0] // empty' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$OUT/body.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$OUT/body.md" > /dev/null
+          fi
+      # The gate's exit code decides: 1 breaking, 2 lint, 3 infrastructure. No registration here:
+      # git main is the registry of record and `make register` is run by hand against the live
+      # registry from a clean main (docs/design.md section 6).
+      - name: fail on the gate exit code
+        env:
+          CODE: ${{ steps.gate.outputs.code }}
+        run: exit "${CODE:-3}"
+
+  ci-gate:
+    # The one required status check: a skipped or cancelled job cannot pass it.
+    if: always()
+    needs: [check, integration, gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    env:
+      RESULTS: ${{ join(needs.*.result, ' ') }}
+    steps:
+      - run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
