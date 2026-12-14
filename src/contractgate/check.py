@@ -139,7 +139,21 @@ def _lint_all(
     repo: Path, base: str, head_root: Path, dirs: list[Path], changed: set[Path]
 ) -> list[Finding]:
     odcs = json.loads(ODCS_SCHEMA.read_text())
-    findings = []
+    findings = [
+        Finding(
+            "L11",
+            str(d),
+            None,
+            None,
+            None,
+            "lint",
+            str(d),
+            None,
+            f"{d}: a contract dir cannot be deleted",
+        )
+        for d in sorted(changed - set(dirs))
+        if blob(repo, base, d / "contract.yaml") is not None
+    ]
     for contract_dir in dirs:
         base_text = blob(repo, base, contract_dir / "contract.yaml")
         base_contract = yaml.safe_load(base_text) if base_text is not None else None

@@ -65,3 +65,17 @@ def test_out_inside_the_case_tree_is_refused(tmp_path):
     )
     assert main([str(cases), "--out", str(cases / "out")]) == 1
     assert not (cases / "out").exists()
+
+
+def test_a_case_that_crashes_check_is_an_error_not_an_abort(tmp_path, monkeypatch):
+    def crash(argv):
+        raise ValueError("boom")
+
+    monkeypatch.setattr("contractgate.catalog.check_main", crash)
+    cases, out = tmp_path / "cases", tmp_path / "out"
+    write_case(
+        cases, "m12-crash", "safe", None, [mini_files("m12-cat", [A])], mini_files("m12-cat", [A])
+    )
+    assert main([str(cases), "--out", str(out)]) == 1
+    row = json.loads((out / "score.json").read_text())["cases"][0]
+    assert (row["predicted"], row["exit"]) == ("error", None)

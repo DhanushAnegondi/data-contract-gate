@@ -41,21 +41,28 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _score(case_dir: Path) -> dict:
     meta = yaml.safe_load((case_dir / "case.yaml").read_text())
-    with TemporaryDirectory() as tmp:
-        repo, out = Path(tmp) / "repo", Path(tmp) / "out"
-        base, head = _build_repo(case_dir, repo)
-        argv = ["--repo", str(repo), "--base", base, "--head", head, "--out", str(out)]
-        code = check_main([*argv, "--subject-prefix", f"catalog-{meta['id']}-"])
-        report = json.loads((out / "gate-report.json").read_text())
+    row = {"id": meta["id"], "label": meta["label"], "expect_check": meta.get("expect_check")}
+    try:
+        code, report = _run_case(case_dir, meta["id"])
+    except Exception as e:  # one broken case scores as an error and never aborts the run
+        print(f"catalog: {meta['id']} crashed: {e!r}")
+        return {**row, "predicted": "error", "exit": None, "checks_ran": [], "checks_fired": []}
     return {
-        "id": meta["id"],
-        "label": meta["label"],
-        "expect_check": meta.get("expect_check"),
+        **row,
         "predicted": {0: "safe", 1: "breaking"}.get(code, "error"),
         "exit": code,
         "checks_ran": [s["step"] for s in report["steps"] if s["ran"]],
         "checks_fired": sorted({f["check"] for f in report["findings"]}),
     }
+
+
+def _run_case(case_dir: Path, case_id: str) -> tuple[int, dict]:
+    with TemporaryDirectory() as tmp:
+        repo, out = Path(tmp) / "repo", Path(tmp) / "out"
+        base, head = _build_repo(case_dir, repo)
+        argv = ["--repo", str(repo), "--base", base, "--head", head, "--out", str(out)]
+        code = check_main([*argv, "--subject-prefix", f"catalog-{case_id}-"])
+        return code, json.loads((out / "gate-report.json").read_text())
 
 
 def _build_repo(case_dir: Path, repo: Path) -> tuple[str, str]:

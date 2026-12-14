@@ -177,3 +177,14 @@ def test_proto_delete_with_reserved_passes(repo, tmp_path):
     body = '  reserved 2;\n  reserved "b";\n  string a = 1;\n'
     head = pr(repo, "contracts/p/v1", proto_files(body, [("a", "string")], ["a"]))
     assert run(repo, base, head, tmp_path)[0] == 0
+
+
+def test_deleting_a_contract_dir_is_lint(repo, tmp_path):
+    commit_dir(repo, "contracts/other/v1", mini_files("m12-keep", [{"name": "a", "type": "int"}]))
+    base = commit_dir(repo, REL, v1_files())
+    git(repo, "checkout", "-q", "-b", "pr-delete")
+    git(repo, "rm", "-rq", REL)
+    git(repo, "commit", "-qm", "delete")
+    code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
+    assert code == 2
+    assert {f["check"] for f in read(out)["findings"]} == {"L11"}
