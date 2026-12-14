@@ -32,7 +32,10 @@ daily:
 	@test -n "$(DAY)" || { echo "usage: make daily DAY=YYYY-MM-DD" >&2; exit 2; }
 	mkdir -p data/landing/_daily
 	$(APP) daily-inputs --day $(DAY) --out /data/landing/_daily/$(DAY).list
-	$(COMPOSE) --profile spark run --rm spark /work/spark/daily.py --day $(DAY) --files /data/landing/_daily/$(DAY).list --out /data/landing/_daily/$(DAY).out
+	N=$$(cat data/landing/_daily/$(DAY).list.max_file_id) && \
+	OUT=/data/landing/_daily/day=$(DAY)/file-$$N && \
+	$(COMPOSE) --profile spark run --rm spark /work/spark/daily.py --day $(DAY) --files /data/landing/_daily/$(DAY).list --out $$OUT && \
+	$(APP) load-daily --day $(DAY) --input $$OUT --max-file-id $$N
 
 demo:
 	@echo "demo: not built"

@@ -223,6 +223,8 @@ slaProperties:
 customProperties:
   - property: registrySubject
     value: wiki.recentchange.v1
+  - property: sunsetDate
+    value: "2027-03-14"
   - property: compatibility
     value: FULL_TRANSITIVE
   - property: schemaFile
