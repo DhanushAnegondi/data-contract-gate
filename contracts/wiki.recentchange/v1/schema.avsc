@@ -14,6 +14,7 @@
     {"name": "minor", "type": ["null", "boolean"], "default": null, "doc": "absent on log events"},
     {"name": "timestamp", "type": "long", "doc": "Unix time in seconds (rc_timestamp)"},
     {"name": "length_old", "type": ["null", "long"], "default": null, "doc": "page length in bytes before the change"},
-    {"name": "length_new", "type": ["null", "long"], "default": null, "doc": "page length in bytes after the change"}
+    {"name": "length_new", "type": ["null", "long"], "default": null, "doc": "page length in bytes after the change"},
+    {"name": "server_name", "type": "string", "doc": "host of the wiki, for example en.wikipedia.org"}
   ]
 }
