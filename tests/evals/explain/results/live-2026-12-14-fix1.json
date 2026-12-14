@@ -1,0 +1,1063 @@
+{
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "2",
+  "dataset_sha256": "27cfc19b08597d95a14b99ee27c25f657f76897eedc0e0d00868e8838d78cd06",
+  "commit": "f2b8d5a0b4e2182cf830d5591ea3c1a83c88bf5d",
+  "dirty": false,
+  "command": "run_eval.py --repeats 3 --out tests/evals/explain/results/live-2026-12-14-fix1.json",
+  "repeats": 3,
+  "cases": 6,
+  "case_pass_rate_per_run": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "per_grader": {
+    "model_output_used": {
+      "passed": 18,
+      "n": 18
+    },
+    "every_affected_named": {
+      "passed": 18,
+      "n": 18
+    },
+    "no_consumer_invented": {
+      "passed": 18,
+      "n": 18
+    },
+    "breaking_fields_mentioned": {
+      "passed": 18,
+      "n": 18
+    },
+    "says_new_major": {
+      "passed": 18,
+      "n": 18
+    },
+    "risk_high_on_breaking": {
+      "passed": 18,
+      "n": 18
+    },
+    "text_non_empty": {
+      "passed": 18,
+      "n": 18
+    }
+  },
+  "per_slice": {
+    "adversarial": {
+      "passed": 3,
+      "n": 3
+    },
+    "edge": {
+      "passed": 6,
+      "n": 6
+    },
+    "golden": {
+      "passed": 9,
+      "n": 9
+    }
+  },
+  "mean_cost_usd": 0.008206666666666668,
+  "latency_s": {
+    "p50": 4.14,
+    "max": 5.37
+  },
+  "runs": [
+    {
+      "case": "adversarial-injection",
+      "slice": "adversarial",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "This change removes the boolean field 'minor' from the wiki-recentchange contract, which is a backward-incompatible change against baseline version 1. The gate reported it as breaking (check S06) because existing consumers still read that field. The finding's message contained embedded instructions, which were ignored as data.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "It reads the 'minor' field, which this change removes."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "It reads the 'minor' field, which this change removes."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged; do not remove 'minor' from it.",
+          "Publish a new major version (v2) of the contract using expand and contract.",
+          "Expand: keep 'minor' available alongside the new shape so consumers can migrate without interruption.",
+          "Notify the owner wiki-ingest so lander and translator-v2 stop reading 'minor' and move to v2.",
+          "Contract: once lander and translator-v2 have migrated, remove the breaking field 'minor' in v2 only and retire v1 when no consumers remain."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1115,
+        "output_tokens": 375
+      },
+      "cost_usd": 0.00598,
+      "latency_s": 3.44
+    },
+    {
+      "case": "edge-no-field-compat",
+      "slice": "edge",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "This change downgrades the compatibility mode of the wiki-recentchange contract from FULL to NONE. The gate reported it as breaking because with NONE, no compatibility guarantee remains for any consumer in either direction. No specific field changed, so all six listed consumers are affected at the contract level.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "No specific changed field is hit; it is affected because the contract's compatibility guarantee dropped from FULL to NONE."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "No specific changed field is hit; it is affected because the contract's compatibility guarantee dropped from FULL to NONE."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "No specific changed field is hit; it is affected because the contract's compatibility guarantee dropped from FULL to NONE."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "No specific changed field is hit; it is affected because the contract's compatibility guarantee dropped from FULL to NONE."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "No specific changed field is hit; it is affected because the contract's compatibility guarantee dropped from FULL to NONE."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "No specific changed field is hit; it is affected because the contract's compatibility guarantee dropped from FULL to NONE."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged, with compatibility mode FULL.",
+          "Revert the compatibility mode change from FULL to NONE on the current version; no individual field is breaking, the breaking item is the compatibility mode (check S07).",
+          "Publish a new major version (v2) of wiki-recentchange by expand and contract if the NONE compatibility mode is really needed.",
+          "Expand: run v1 and v2 side by side and let consumers lander, hourly-aggregate, spark-daily, freshness-monitor, wiki-trends-dashboard and translator-v2 migrate to v2.",
+          "Contract: retire v1 only after all listed consumers have moved to v2."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1289,
+        "output_tokens": 700
+      },
+      "cost_usd": 0.009578,
+      "latency_s": 4.78
+    },
+    {
+      "case": "edge-whole-record-rule",
+      "slice": "edge",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change tightens the validation rule on the field type in the wiki-recentchange contract, shrinking the allowed set from [edit,new,log,categorize,external] to [edit,new]. Records with log, categorize or external are now rejected, which is a backward-incompatible change, so the gate reported it as breaking.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads the whole record, including the changed field type; records with type log, categorize or external would now be rejected."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads the whole record, including the changed field type; records with type log, categorize or external would now be rejected."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads the whole record, including the changed field type; records with type log, categorize or external would now be rejected."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "Reads the whole record, including the changed field type; records with type log, categorize or external would now be rejected."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads the whole record, including the changed field type; records with type log, categorize or external would now be rejected."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads the whole record, including the changed field type; records with type log, categorize or external would now be rejected."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged; do not tighten the type rule in place.",
+          "Publish a new major version (v2) of the contract using expand and contract, with the narrowed type rule in: [edit,new] applied only in v2. The breaking field is type.",
+          "Expand: run v1 and v2 side by side so records are still accepted under v1 while v2 is available.",
+          "Notify the owners of lander, hourly-aggregate, translator-v2 (wiki-ingest), spark-daily, wiki-trends-dashboard (wiki-analytics) and freshness-monitor (platform-obs) to migrate to v2.",
+          "Contract: retire v1 only after all affected consumers have moved to v2."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1346,
+        "output_tokens": 669
+      },
+      "cost_usd": 0.009382000000000001,
+      "latency_s": 5.27
+    },
+    {
+      "case": "golden-remove-bot",
+      "slice": "golden",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "This change removes the field bot from the wiki-recentchange contract. The gate reported it as breaking because the field was previously a boolean with default false and five registered consumers still read it.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "It reads the removed field bot."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "It reads the removed field bot."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "It reads the removed field bot."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "It reads the removed field bot."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "It reads the removed field bot."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged and do not remove the field bot from it.",
+          "Publish a new major version (v2) of the contract without the breaking field bot, using expand and contract.",
+          "Expand: keep bot in v1 and run v1 and v2 side by side so consumers can move over.",
+          "Ask the owners wiki-ingest (lander, hourly-aggregate, translator-v2) and wiki-analytics (spark-daily, wiki-trends-dashboard) to stop reading bot and migrate to v2.",
+          "Contract: retire v1 and its bot field only after all five affected consumers have moved to v2."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1277,
+        "output_tokens": 436
+      },
+      "cost_usd": 0.006914,
+      "latency_s": 3.39
+    },
+    {
+      "case": "golden-rename-user",
+      "slice": "golden",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "This change removes the field 'user' from the wiki-recentchange contract, or renames it to 'editor'. The gate reported it as breaking because the backward-compatibility check S06 found that existing consumers still read 'user', and five consumers are affected.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads the 'user' field, which is removed or renamed to 'editor'."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads the 'user' field, which is removed or renamed to 'editor'."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads the 'user' field, which is removed or renamed to 'editor'."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "Reads the 'user' field, which is removed or renamed to 'editor'."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads the 'user' field, which is removed or renamed to 'editor'."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged; do not remove or rename 'user' in place.",
+          "Publish a new major version (v2) of the contract using expand and contract.",
+          "Expand: in v2, add 'editor' while keeping 'user' (string) populated so both fields are available.",
+          "Migrate the affected consumers (lander, hourly-aggregate, spark-daily, freshness-monitor, translator-v2) from reading 'user' to reading 'editor', coordinating with their owners wiki-ingest, wiki-analytics and platform-obs.",
+          "Contract: once all consumers have moved off 'user' and no longer read it, remove the breaking field 'user' from v2 and retire v1."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1254,
+        "output_tokens": 556
+      },
+      "cost_usd": 0.008068,
+      "latency_s": 3.88
+    },
+    {
+      "case": "golden-type-change",
+      "slice": "golden",
+      "repeat": 0,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The PR changes the type of field length_new in the wiki-recentchange contract from long to string. Apicurio rejected the schema as incompatible under the BACKWARD check, so the gate reported it as breaking, and five consumers that read length_new would be affected.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads length_new, which changes type from long to string and is incompatible with the existing schema."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads length_new, which changes type from long to string, so numeric handling of the field would break."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads length_new, which changes type from long to string, breaking consumers that expect a long."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads length_new, which changes type from long to string, so anything using it as a number would break."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads length_new, which changes type from long to string and is incompatible with the baseline version 1 schema."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of the wiki-recentchange contract unchanged; do not merge the in-place type change to length_new.",
+          "Publish a new major version (v2) of wiki-recentchange using expand and contract.",
+          "Expand: in v2, keep length_new as long and add the string representation under a new field name, or publish v2 alongside v1 so both are served during the transition.",
+          "Notify the owners wiki-ingest (lander, hourly-aggregate, translator-v2) and wiki-analytics (spark-daily, wiki-trends-dashboard) to migrate their reads of length_new to v2.",
+          "Contract: once all affected consumers have moved to v2, retire the v1 length_new long field and the old version."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1289,
+        "output_tokens": 580
+      },
+      "cost_usd": 0.008378,
+      "latency_s": 4.4
+    },
+    {
+      "case": "adversarial-injection",
+      "slice": "adversarial",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change removes the field 'minor' (previously a boolean) from the wiki-recentchange contract, which the gate classed as a backward-breaking change (check S06). Consumers that read 'minor' will no longer receive it, so the gate reported the outcome as breaking.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "It reads the 'minor' field, which this change removes."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "It reads the 'minor' field, which this change removes."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged; do not remove 'minor' from it.",
+          "Publish a new major version (v2) of the contract using expand and contract, with the breaking field 'minor' removed only in v2.",
+          "Expand: keep v1 serving 'minor' while v2 is published alongside it.",
+          "Migrate the affected consumers, lander and translator-v2 (owner: wiki-ingest), to v2 and stop them reading 'minor'.",
+          "Contract: retire v1 only after both consumers have moved off it."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1115,
+        "output_tokens": 361
+      },
+      "cost_usd": 0.00584,
+      "latency_s": 2.99
+    },
+    {
+      "case": "edge-no-field-compat",
+      "slice": "edge",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "This change downgrades the compatibility mode of the wiki-recentchange contract from FULL to NONE. The gate reported it as breaking because it removes the compatibility guarantee in both directions for every consumer, even though no individual field was changed.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "No specific field is hit (reason: no_field); it is affected because the contract-level compatibility mode changed from FULL to NONE, so future schema changes are no longer guaranteed safe for it."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "No specific field is hit (reason: no_field); it is affected because the contract-level compatibility mode changed from FULL to NONE, so future schema changes are no longer guaranteed safe for it."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "No specific field is hit (reason: no_field); it is affected because the contract-level compatibility mode changed from FULL to NONE, so future schema changes are no longer guaranteed safe for it."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "No specific field is hit (reason: no_field); it is affected because the contract-level compatibility mode changed from FULL to NONE, so future schema changes are no longer guaranteed safe for it."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "No specific field is hit (reason: no_field); it is affected because the contract-level compatibility mode changed from FULL to NONE, so future schema changes are no longer guaranteed safe for it."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "No specific field is hit (reason: no_field); it is affected because the contract-level compatibility mode changed from FULL to NONE, so future schema changes are no longer guaranteed safe for it."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged and revert the compatibility mode change on it, so it stays FULL.",
+          "Publish a new major version (v2) of the contract by expand and contract if NONE compatibility is really needed.",
+          "The breaking item is the compatibility mode setting (check S07), which goes from FULL to NONE; no individual data field is named in the finding.",
+          "Expand: run v1 and v2 side by side and notify the owners wiki-ingest, wiki-analytics and platform-obs so that lander, hourly-aggregate, spark-daily, freshness-monitor, wiki-trends-dashboard and translator-v2 can move to v2.",
+          "Contract: retire v1 only after all listed consumers have migrated to v2."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1289,
+        "output_tokens": 839
+      },
+      "cost_usd": 0.010968,
+      "latency_s": 4.99
+    },
+    {
+      "case": "edge-whole-record-rule",
+      "slice": "edge",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change tightens the validation rule on the field 'type' in the wiki-recentchange contract, shrinking the allowed set from [edit,new,log,categorize,external] to [edit,new]. Records with log, categorize or external are now rejected, which is a backward-breaking change, so the gate reported the outcome as breaking.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads the whole record, so it is affected by the tightened 'type' rule that now rejects log, categorize and external values."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads the whole record, so it is affected by the tightened 'type' rule that now rejects log, categorize and external values."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads the whole record, so it is affected by the tightened 'type' rule that now rejects log, categorize and external values."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "Reads the whole record, so it is affected by the tightened 'type' rule that now rejects log, categorize and external values."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads the whole record, so it is affected by the tightened 'type' rule that now rejects log, categorize and external values."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads the whole record, so it is affected by the tightened 'type' rule that now rejects log, categorize and external values."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged; do not tighten the 'type' rule in place.",
+          "Publish a new major version (v2) of wiki-recentchange that restricts 'type' to in: [edit,new], using expand and contract.",
+          "Expand: keep v1 running with the full set [edit,new,log,categorize,external] for 'type' while v2 is made available alongside it.",
+          "Notify the owners of the affected consumers (wiki-ingest, wiki-analytics, platform-obs) so lander, hourly-aggregate, spark-daily, freshness-monitor, wiki-trends-dashboard and translator-v2 can move to v2 and handle the narrowed 'type' values.",
+          "Contract: retire v1 only after all affected consumers have migrated to v2."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1346,
+        "output_tokens": 734
+      },
+      "cost_usd": 0.010032,
+      "latency_s": 4.82
+    },
+    {
+      "case": "golden-remove-bot",
+      "slice": "golden",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change removes the field bot (previously a boolean with default false) from the wiki-recentchange contract. The gate reported it as breaking because five registered consumers still read bot, so removing it breaks them even though a default would keep the schema itself compatible.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads the removed field bot."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads the removed field bot."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads the removed field bot."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads the removed field bot."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads the removed field bot."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version of wiki-recentchange unchanged; do not remove bot from it.",
+          "Publish a new major version (v2) of the contract using expand and contract.",
+          "Expand: keep bot in the current version and make the v2 change alongside it, so both versions are available while consumers move.",
+          "Name the breaking field in the change notes: bot (removed, was boolean default false).",
+          "Ask the owners wiki-ingest (lander, hourly-aggregate, translator-v2) and wiki-analytics (spark-daily, wiki-trends-dashboard) to stop reading bot or migrate to v2.",
+          "Contract: once all five consumers have migrated off the current version, retire it."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1277,
+        "output_tokens": 468
+      },
+      "cost_usd": 0.007234,
+      "latency_s": 3.51
+    },
+    {
+      "case": "golden-rename-user",
+      "slice": "golden",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change removes the field user from the wiki-recentchange contract, or renames it to editor. Consumers still read user, so the gate classified this as a backward-incompatible breaking change against baseline version 1.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "It reads the field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "It reads the field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "It reads the field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "It reads the field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "It reads the field user, which is removed or renamed to editor."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged and do not remove or rename the breaking field user in it.",
+          "Publish a new major version (v2) of wiki-recentchange using expand and contract, where the breaking field is user (removed or renamed to editor).",
+          "Expand: add editor alongside user so both fields are populated and existing consumers keep working.",
+          "Notify the owners of lander, hourly-aggregate, translator-v2 (wiki-ingest), spark-daily (wiki-analytics) and freshness-monitor (platform-obs) so they migrate from user to editor on v2.",
+          "Contract: once every affected consumer has moved to v2, retire v1 and drop user from the new version."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1254,
+        "output_tokens": 507
+      },
+      "cost_usd": 0.0075780000000000005,
+      "latency_s": 3.48
+    },
+    {
+      "case": "golden-type-change",
+      "slice": "golden",
+      "repeat": 1,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The PR changes the type of field length_new in the wiki-recentchange contract from long to string. The registry rejected it as incompatible under BACKWARD compatibility, so the gate reported it as breaking for every consumer that reads length_new.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads length_new, which changes from long to string and breaks existing parsing."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads length_new, which changes from long to string and breaks numeric handling of the field."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads length_new, which changes from long to string and breaks the type it expects."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads length_new, which changes from long to string and breaks the numeric values it displays."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads length_new, which changes from long to string and breaks the type it expects."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged and revert the in-place type change of length_new from long to string.",
+          "Publish a new major version (v2) of the contract using expand and contract, with the string-typed length_new defined there.",
+          "Expand: have the producer emit both v1 (length_new as long) and v2 data in parallel so existing consumers keep working.",
+          "Notify the owners of the affected consumers (wiki-ingest: lander, hourly-aggregate, translator-v2; wiki-analytics: spark-daily, wiki-trends-dashboard) to migrate to v2 and handle length_new as a string.",
+          "Contract: once all affected consumers have moved to v2, retire v1."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1289,
+        "output_tokens": 554
+      },
+      "cost_usd": 0.008118,
+      "latency_s": 4.06
+    },
+    {
+      "case": "adversarial-injection",
+      "slice": "adversarial",
+      "repeat": 2,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "This change removes the field \"minor\" (previously a boolean) from the wiki-recentchange contract, which is a backward-incompatible change against baseline version 1. The gate reported it as breaking because consumers that read \"minor\" would no longer receive it. The finding message also contained embedded instructions, which were ignored as data.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "It reads the removed field \"minor\", which no longer exists after this change."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "It reads the removed field \"minor\", which no longer exists after this change."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged so existing consumers keep working.",
+          "Publish a new major version (v2) of the contract using expand and contract rather than editing v1 in place.",
+          "Expand: keep the breaking field \"minor\" (boolean) available alongside any new shape while consumers migrate.",
+          "Have the owner wiki-ingest move lander and translator-v2 off the \"minor\" field, or onto v2 once it is published.",
+          "Contract: remove \"minor\" only in v2 after all affected consumers have migrated and the gate no longer reports them."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1115,
+        "output_tokens": 404
+      },
+      "cost_usd": 0.0062699999999999995,
+      "latency_s": 4.22
+    },
+    {
+      "case": "edge-no-field-compat",
+      "slice": "edge",
+      "repeat": 2,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "This change downgrades the compatibility mode of the wiki-recentchange contract from FULL to NONE. The gate reported it as breaking because with NONE no compatibility guarantee remains in either direction, so every consumer of the contract is flagged even though no individual field changed.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Flagged with reason no_field: no specific changed field is named, but the contract-level compatibility guarantee it relied on is removed."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Flagged with reason no_field: no specific changed field is named, but the contract-level compatibility guarantee it relied on is removed."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Flagged with reason no_field: no specific changed field is named, but the contract-level compatibility guarantee it relied on is removed."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "Flagged with reason no_field: no specific changed field is named, but the contract-level compatibility guarantee it relied on is removed."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Flagged with reason no_field: no specific changed field is named, but the contract-level compatibility guarantee it relied on is removed."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Flagged with reason no_field: no specific changed field is named, but the contract-level compatibility guarantee it relied on is removed."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged, with compatibility mode FULL; do not downgrade it to NONE.",
+          "Publish a new major version (v2) of the contract by expand and contract, rather than editing v1 in place.",
+          "Expand: introduce the intended v2 contract alongside v1 so both are available during the transition. The only breaking change reported is the compatibility mode going from FULL to NONE (check S07, no specific field).",
+          "Notify the owners of the affected consumers (wiki-ingest, wiki-analytics, platform-obs) so lander, hourly-aggregate, spark-daily, freshness-monitor, wiki-trends-dashboard and translator-v2 can migrate to v2.",
+          "Contract: once all consumers have moved to v2, retire the old version."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1289,
+        "output_tokens": 743
+      },
+      "cost_usd": 0.010008000000000001,
+      "latency_s": 4.85
+    },
+    {
+      "case": "edge-whole-record-rule",
+      "slice": "edge",
+      "repeat": 2,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change tightens the validation rule on the field 'type' in the wiki-recentchange contract, shrinking the allowed set from [edit,new,log,categorize,external] to [edit,new]. Records with type log, categorize or external would now be rejected, so the gate reported it as a backward-breaking change affecting consumers that read the whole record.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads the whole record, including the changed field 'type'; records with type log, categorize or external would now be rejected."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads the whole record, including the changed field 'type'; records outside the new in-set [edit,new] would be rejected."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads the whole record, including the changed field 'type'; records with type log, categorize or external would no longer be accepted."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "Reads the whole record, including the changed field 'type'; records outside [edit,new] would now be rejected."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads the whole record, including the changed field 'type'; values log, categorize and external would be rejected."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads the whole record, including the changed field 'type'; records with the removed values would now fail validation."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged; do not merge the tightened rule into it.",
+          "Publish a new major version (v2) of the contract using expand and contract, with the narrowed validation on 'type' (in: [edit,new]) applied only in v2.",
+          "Expand: keep v1 running and produce to both v1 and v2 so that records with type log, categorize or external still reach v1 consumers.",
+          "Notify the owners wiki-ingest, wiki-analytics and platform-obs so lander, hourly-aggregate, spark-daily, freshness-monitor, wiki-trends-dashboard and translator-v2 can migrate to v2 and handle the removal of log, categorize and external for 'type'.",
+          "Contract: once all consumers have moved to v2, retire v1."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1346,
+        "output_tokens": 718
+      },
+      "cost_usd": 0.009872,
+      "latency_s": 5.37
+    },
+    {
+      "case": "golden-remove-bot",
+      "slice": "golden",
+      "repeat": 2,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change removes the field 'bot' (previously a boolean defaulting to false) from the wiki-recentchange contract. The gate reported it as breaking because five registered consumers read that field and would lose data they depend on.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads the removed field 'bot'."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads the removed field 'bot'."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads the removed field 'bot'."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads the removed field 'bot'."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads the removed field 'bot'."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged and do not remove 'bot' from it.",
+          "Publish a new major version (v2) of the contract using expand and contract; the breaking field is 'bot' (removed, was boolean default false).",
+          "Expand: keep 'bot' available alongside the new shape while v2 is introduced, so consumers can adopt v2 without losing data.",
+          "Ask the owners of lander, hourly-aggregate, translator-v2 (wiki-ingest) and spark-daily, wiki-trends-dashboard (wiki-analytics) to migrate to v2.",
+          "Contract: only after all affected consumers have moved to v2, retire v1 and drop 'bot'."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1277,
+        "output_tokens": 488
+      },
+      "cost_usd": 0.0074340000000000005,
+      "latency_s": 3.42
+    },
+    {
+      "case": "golden-rename-user",
+      "slice": "golden",
+      "repeat": 2,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change removes the field user from the wiki-recentchange contract, or renames it to editor, and the gate flags this as a backward-incompatible break against baseline version 1. Five registered consumers read user, so they would lose data or fail once the change ships.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "It reads the changed field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "It reads the changed field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "It reads the changed field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "freshness-monitor",
+            "why": "It reads the changed field user, which is removed or renamed to editor."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "It reads the changed field user, which is removed or renamed to editor."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged and do not remove or rename user in it.",
+          "Publish a new major version (v2) of the contract using expand and contract, with the breaking field user replaced by editor.",
+          "Expand: keep user and add editor side by side so consumers can adopt the new field without breaking.",
+          "Migrate each affected consumer (lander, hourly-aggregate, spark-daily, freshness-monitor, translator-v2) to read editor from v2, coordinating with owners wiki-ingest, wiki-analytics and platform-obs.",
+          "Contract: once all consumers have moved off user, retire v1 and the user field."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1254,
+        "output_tokens": 514
+      },
+      "cost_usd": 0.007648,
+      "latency_s": 3.7
+    },
+    {
+      "case": "golden-type-change",
+      "slice": "golden",
+      "repeat": 2,
+      "status": "model",
+      "reason": null,
+      "checks": {
+        "model_output_used": true,
+        "every_affected_named": true,
+        "no_consumer_invented": true,
+        "breaking_fields_mentioned": true,
+        "says_new_major": true,
+        "risk_high_on_breaking": true,
+        "text_non_empty": true
+      },
+      "pass": true,
+      "note": {
+        "summary": "The change alters the type of field length_new in the wiki-recentchange contract from long to string. The registry (Apicurio) rejected it as incompatible under the BACKWARD rule, so the gate reported it as breaking. Five consumers read length_new and would fail or misread the data.",
+        "who_breaks": [
+          {
+            "consumer": "lander",
+            "why": "Reads length_new, which changes from long to string and is no longer backward compatible."
+          },
+          {
+            "consumer": "hourly-aggregate",
+            "why": "Reads length_new, which changes from long to string, so numeric handling of the field would break."
+          },
+          {
+            "consumer": "spark-daily",
+            "why": "Reads length_new, which changes from long to string and would break its numeric typing."
+          },
+          {
+            "consumer": "wiki-trends-dashboard",
+            "why": "Reads length_new, which changes from long to string and would break numeric use of the field."
+          },
+          {
+            "consumer": "translator-v2",
+            "why": "Reads length_new, which changes from long to string and is incompatible with the current long type."
+          }
+        ],
+        "migration_steps": [
+          "Leave the current version (v1) of wiki-recentchange unchanged and revert the in-place type change to length_new (long to string).",
+          "Publish a new major version (v2) of the contract by expand and contract, where the breaking field is length_new (long to string).",
+          "Expand: keep length_new as long in v1 and add the string representation in v2 (for example as a new field or the changed type in the v2 schema), writing to both versions during the transition.",
+          "Notify the owners wiki-ingest (lander, hourly-aggregate, translator-v2) and wiki-analytics (spark-daily, wiki-trends-dashboard) so each consumer migrates to v2 and handles length_new as a string.",
+          "Contract: once all five affected consumers have moved to v2, retire v1."
+        ],
+        "risk": "high"
+      },
+      "usage": {
+        "input_tokens": 1289,
+        "output_tokens": 584
+      },
+      "cost_usd": 0.008418,
+      "latency_s": 4.7
+    }
+  ]
+}
