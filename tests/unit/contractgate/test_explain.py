@@ -283,6 +283,7 @@ def test_bad_cached_usage_is_ignored(tmp_path):
 
 
 def test_client_has_30s_timeout_and_no_sdk_retries(monkeypatch):
+    pytest.importorskip("anthropic")
     seen = {}
     monkeypatch.setattr("anthropic.Anthropic", lambda **kw: seen.update(kw))
     explain.make_client()
