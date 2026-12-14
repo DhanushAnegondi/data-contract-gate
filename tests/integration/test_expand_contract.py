@@ -11,6 +11,7 @@ import psycopg
 import pytest
 import yaml
 from psycopg import sql
+from tests.fakes import webhook
 from tests.integration.test_failure_paths import fence_race, locks_seen_across_a_postgres_restart
 from tests.registry import drop_subjects
 
@@ -291,3 +292,14 @@ def test_sunset_check_and_retire_follow_dates_heartbeats_and_migrated_to(env, ca
         ("info", "retire")
     ]
     assert yaml.safe_load((env.base / "v1/contract.yaml").read_text())["status"] == "active"
+
+
+def test_a_page_severity_sunset_alert_reaches_the_webhook(env, monkeypatch):
+    sunset.seen_main(["--id", "spark-daily", "--contract", "wiki-recentchange", "--major", "1"])
+    with webhook() as (url, got):
+        monkeypatch.setenv("ALERT_WEBHOOK_URL", url)
+        assert sunset.check_main(["--contract", "wiki-recentchange", "--today", "2027-03-14"]) == 0
+    assert sorted((a["severity"], a["owner"], a["check_id"]) for _, _, a in got) == [
+        ("page", "wiki-analytics-oncall", "sunsetDate"),
+        ("page", "wiki-ingest-oncall", "sunsetDate"),
+    ]
