@@ -17,6 +17,9 @@ from pika.exceptions import (
 CONFIRM_TIMEOUT_S = 10
 FIRST_DELIVERY_S = 2.0
 CHUNK_DRAIN_S = 2.0
+NEXT_DELIVERY_S = 0.2  # gap that ends a chunk once the first delivery arrived
+READ_STALL_S = 5.0
+PREFETCH = 1000
 LOST = (AMQPConnectionError, ConnectionClosed, StreamLostError)
 
 
@@ -111,13 +114,13 @@ class Stream:
                 ch.close()
 
     def tail_offset(self, stream: str) -> int:
-        ch, inbox = self._open(stream, "last", 1000)
+        ch, inbox = self._open(stream, "last", PREFETCH)
         top, wait, deadline = -1, FIRST_DELIVERY_S, float("inf")
         try:
             while time.monotonic() < deadline and (d := self._next(ch, inbox, wait)) is not None:
                 if top < 0:
                     deadline = time.monotonic() + CHUNK_DRAIN_S
-                top, wait = max(top, d.offset), 0.2
+                top, wait = max(top, d.offset), NEXT_DELIVERY_S
                 ch.basic_ack(d.tag)
         finally:
             ch.close()
@@ -135,12 +138,14 @@ class Stream:
         end = min(end, self.tail_offset(stream))
         if start >= end:
             return
-        ch, inbox = self._open(stream, start, 1000)
+        ch, inbox = self._open(stream, start, PREFETCH)
         try:
             while True:
-                d = self._next(ch, inbox, 5.0)
+                d = self._next(ch, inbox, READ_STALL_S)
                 if d is None:
-                    raise BrokerUnavailable(f"{stream}: no delivery below {end} for 5 s")
+                    raise BrokerUnavailable(
+                        f"{stream}: no delivery below {end} for {READ_STALL_S} s"
+                    )
                 ch.basic_ack(d.tag)
                 if d.offset >= end:
                     return

@@ -8,10 +8,10 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
+import drill  # scripts/ is on sys.path when run as `python scripts/perf_validator.py`
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import drill  # noqa: E402
+from contractgate.registry import drop_subject
 
 
 def machine() -> str:
@@ -27,11 +27,6 @@ def machine() -> str:
         x for x in Path("/proc/meminfo").read_text().splitlines() if x.startswith("MemTotal")
     )
     return f"machine: {cpu}, {os.cpu_count()} logical cores, {' '.join(mem.split())}"
-
-
-def drop_subject(subject: str) -> None:
-    for query in ("", "?permanent=true"):
-        httpx.delete(f"{drill.REGISTRY}/subjects/{subject}{query}", timeout=10).raise_for_status()
 
 
 def run_once(n: int, bad_every: int, profile_to: Path | None) -> dict:
@@ -57,7 +52,8 @@ def run_once(n: int, bad_every: int, profile_to: Path | None) -> dict:
                 sb, "select rule_id, count(*) from ops.dlq_index group by 1 order by 1"
             )
         finally:
-            drop_subject(sb.subject)
+            with httpx.Client(base_url=drill.REGISTRY, timeout=10) as client:
+                drop_subject(client, sb.subject)
     return {
         "n": n,
         "bad": n // bad_every,

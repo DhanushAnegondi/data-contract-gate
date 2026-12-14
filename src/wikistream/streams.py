@@ -1,5 +1,6 @@
 import argparse
 import os
+from collections.abc import Sequence
 
 from pika.exceptions import ChannelClosedByBroker
 
@@ -14,7 +15,7 @@ STREAMS = {
 }
 
 
-def main(argv: list[str]) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wikistream streams")
     parser.add_argument("--prefix", default="")
     args = parser.parse_args(argv)

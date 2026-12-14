@@ -159,7 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         limit = limits(load_contract(v1_dir())[0])
-    except (KeyError, OSError) as e:
+    except (KeyError, OSError, ValueError, StopIteration) as e:
         print(f"monitor: config: {e}", file=sys.stderr)
         return 2
     webhook_url = os.environ.get("ALERT_WEBHOOK_URL") or None
