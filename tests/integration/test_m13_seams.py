@@ -63,7 +63,7 @@ def test_read_range_below_first_retained_starts_there_and_offsets_skip_at_segmen
     s.close()
 
 
-def test_publish_batch_waits_for_confirms_once_per_batch_and_beats_per_message_confirms():
+def publish_rates():
     s = Stream(AMQP)
     name = fresh("rate")
     s.declare(name, "1D", 50_000_000)
@@ -91,9 +91,19 @@ def test_publish_batch_waits_for_confirms_once_per_batch_and_beats_per_message_c
         f"batch of 100 p99 {p99_ms:.1f} ms"
     )
     assert s.tail_offset(name) == 2000 + 20_000 + 20_000
-    assert batched > 3 * per_message
-    assert p99_ms < 20
     s.close()
+    return per_message, batched, p99_ms
+
+
+def test_publish_batch_waits_for_confirms_once_per_batch_and_beats_per_message_confirms():
+    per_message, batched, _ = publish_rates()
+    assert batched > 3 * per_message
+
+
+@pytest.mark.perf
+@pytest.mark.skipif(not os.environ.get("RUN_PERF"), reason="perf: RUN_PERF=1, M3.1")
+def test_publish_batch_of_100_p99_under_20_ms():
+    assert publish_rates()[2] < 20
 
 
 def register(subject, schema):

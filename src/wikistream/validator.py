@@ -1,7 +1,6 @@
 import argparse
 import json
 import os
-import subprocess
 import time
 from collections import deque
 from collections.abc import Sequence
@@ -52,7 +51,13 @@ def validate_batch(
         except wire.DecodeError as e:
             dead.append(DeadLetter(d, "D03", str(e), wire.split(d.body)[0]))
         else:
-            decoded.append((d, schema_id, record))
+            produced = d.headers.get("produced_at_ms")
+            if isinstance(produced, int) and not isinstance(produced, bool):
+                decoded.append((d, schema_id, record))
+            else:
+                dead.append(
+                    DeadLetter(d, "D04", "produced_at_ms header missing or not an int", schema_id)
+                )
     by_id = {r.id: r for r in rules}
     verdicts = rules_mod.evaluate(
         [rec for _, _, rec in decoded],
@@ -112,15 +117,6 @@ def context(contract_dir: Path) -> Context:
     raw, clean, dlq = props["streams"]
     sla = {s["property"]: s["value"] for s in contract["slaProperties"]}
     team = {p["property"]: p["value"] for p in contract["team"]["customProperties"]}
-    sha = (
-        subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            cwd=Path(__file__).parent,
-        ).stdout.strip()
-        or "unknown"
-    )
     return Context(
         contract["id"],
         team["oncall"],
@@ -135,7 +131,7 @@ def context(contract_dir: Path) -> Context:
         wire.parse(json.loads((Path(contract_dir) / props["schemaFile"]).read_text())),
         rules_mod.load_rules(contract),
         sla["maxViolationRate"] / 100,
-        sha,
+        os.environ.get("GIT_SHA", "dev"),
     )
 
 
@@ -155,8 +151,9 @@ def _next_offset(conn, stream: str) -> int:
 
 @dataclass
 class Pending:
-    first: int
+    first: int = -1
     last: int = -1
+    n_in: int = 0
     n_out: int = 0
     dead: list[DeadLetter] = field(default_factory=list)
     null_user: int = 0
@@ -164,14 +161,13 @@ class Pending:
 
 
 def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> bool:
-    n_in = p.last - p.first + 1
     try:
         with conn.transaction():
             cur = conn.execute(
                 "insert into ops.stream_commit"
                 " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
                 " select %(c)s, %(s)s, %(first)s, %(last)s, %(n_in)s, %(n_out)s, %(n_dlq)s"
-                " where %(first)s = (select coalesce(max(last_offset), -1) + 1"
+                " where %(first)s > (select coalesce(max(last_offset), -1)"
                 "   from ops.stream_commit where consumer_id = %(c)s and stream = %(s)s)"
                 " on conflict do nothing",
                 {
@@ -179,7 +175,7 @@ def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> boo
                     "s": ctx.raw,
                     "first": p.first,
                     "last": p.last,
-                    "n_in": n_in,
+                    "n_in": p.n_in,
                     "n_out": p.n_out,
                     "n_dlq": len(p.dead),
                 },
@@ -300,10 +296,10 @@ def run(ctx: Context, stream: Stream, conn, stop_after: int | None = None) -> in
         return HALTED
     suppress = _suppress_until(conn, ctx.contract)
     breaker = Breaker(ctx.max_rate, WINDOW_S, MIN_RECORDS)
-    pending = Pending(_next_offset(conn, ctx.raw))
+    pending = Pending()
     batch: list[Delivery] = []
     batch_at = last_commit = time.monotonic()
-    feed = stream.consume(ctx.raw, pending.first, PREFETCH, IDLE_S)
+    feed = stream.consume(ctx.raw, _next_offset(conn, ctx.raw), PREFETCH, IDLE_S)
     try:
         for d in feed:
             if d is not None:
@@ -315,6 +311,8 @@ def run(ctx: Context, stream: Stream, conn, stop_after: int | None = None) -> in
                 result = validate_batch(batch, ctx.cache, ctx.reader, ctx.rules)
                 _publish(stream, ctx, result)
                 stream.ack(batch[-1].tag)
+                pending.first = batch[0].offset if pending.n_in == 0 else pending.first
+                pending.n_in += len(batch)
                 pending.last = batch[-1].offset
                 pending.n_out += len(result.clean)
                 pending.dead += result.dead
@@ -322,8 +320,8 @@ def run(ctx: Context, stream: Stream, conn, stop_after: int | None = None) -> in
                 pending.max_produced = max(
                     [pending.max_produced]
                     + [
-                        int(x.headers["produced_at_ms"])
-                        for x in batch
+                        x.headers["produced_at_ms"]
+                        for x in result.clean
                         if not x.headers.get("replay")
                     ]
                 )
@@ -332,16 +330,14 @@ def run(ctx: Context, stream: Stream, conn, stop_after: int | None = None) -> in
                     halt = (breaker.n_in, breaker.n_dlq)
                     return HALTED if _commit(conn, ctx, pending, halt) else FENCED
             done = stop_after is not None and pending.last >= stop_after
-            if pending.last >= pending.first and (
-                done
-                or pending.last - pending.first + 1 >= COMMIT_MAX
-                or time.monotonic() - last_commit >= COMMIT_S
+            if pending.n_in and (
+                done or pending.n_in >= COMMIT_MAX or time.monotonic() - last_commit >= COMMIT_S
             ):
                 if not _commit(conn, ctx, pending, None):
                     return FENCED
                 if done:
                     return 0
-                pending, last_commit = Pending(pending.last + 1), time.monotonic()
+                pending, last_commit = Pending(), time.monotonic()
     finally:
         feed.close()
     return 0

@@ -1,3 +1,4 @@
+import time
 from collections import defaultdict
 
 from wikistream import wire
@@ -9,6 +10,7 @@ class FakeStream:
     def __init__(self):
         self.logs = defaultdict(list)
         self.first = defaultdict(int)
+        self.times = defaultdict(list)
         self.acked = []
 
     def declare(self, stream, max_age, max_bytes):
@@ -16,9 +18,14 @@ class FakeStream:
 
     def publish_batch(self, stream, messages):
         self.logs[stream].extend((body, dict(headers)) for body, headers in messages)
+        self.times[stream].extend([time.time()] * len(messages))
 
     def tail_offset(self, stream):
         return len(self.logs[stream])
+
+    def offset_at(self, stream, ts_s):
+        later = [i for i, t in enumerate(self.times[stream]) if t >= ts_s]
+        return later[0] if later else self.tail_offset(stream)
 
     def _at(self, stream, offset):
         body, headers = self.logs[stream][offset]
