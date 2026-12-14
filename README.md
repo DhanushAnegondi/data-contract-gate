@@ -240,11 +240,11 @@ in [interfaces.md](docs/interfaces.md), with the app environment from [compose.y
 
 | Command | Runs | Result |
 |---|---|---|
-| `uv run pytest tests/unit -q` | Gate, validator, landing, obskit, dqkit and the rest, no Docker | 336 passed in 25.52 s, run 2026-12-14 at `bfee720` ([unit-tests.txt](docs/demo/unit-tests.txt)) |
+| `uv run pytest tests/unit -q` | Gate, validator, landing, obskit, dqkit and the rest; needs Postgres and Apicurio (`docker compose up -d --wait postgres registry`) | 336 passed in 25.52 s, run 2026-12-14 at `bfee720` ([unit-tests.txt](docs/demo/unit-tests.txt)) |
 | `uv run pytest tests/integration/test_<name>.py -q`, once per file, without `test_stack_volumes.py` | Real Postgres, RabbitMQ, Apicurio and the Spark daily job | 96 passed, 1 skipped across 11 files, run 2026-12-14 at `ab6231e` ([integration-tests.txt](docs/demo/integration-tests.txt)); `test_stack_volumes.py` restarts the stack and was not run |
 | `uv run python -m contractgate catalog tests/catalog/cases --out <dir>` | The gate on 60 labeled cases | [catalog README](docs/evidence/catalog/README.md) |
 
-[ci.yml](.github/workflows/ci.yml) has four jobs. `check` runs ruff and the unit tests. `integration` starts Postgres,
+[ci.yml](.github/workflows/ci.yml) has four jobs. `check` starts Postgres and Apicurio and runs ruff and the unit tests. `integration` starts Postgres,
 RabbitMQ and Apicurio with Compose and runs `pytest tests/integration -m integration` without `test_daily.py` (Spark);
 the perf test skips because `RUN_PERF` is unset. `gate` checks the contract against a temporary registry, writes the
 report to the job summary, comments on same-repository pull requests and runs the optional explain step. `ci-gate` fails

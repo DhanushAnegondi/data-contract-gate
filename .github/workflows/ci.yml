@@ -29,6 +29,9 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      # Unit tests use a real Postgres and Apicurio (scratch databases, prefixed subjects).
+      - run: cp .env.example .env
+      - run: docker compose up -d --wait postgres registry
       # Makefile target: ruff check, ruff format --check, pytest tests/unit
       - run: make check
 

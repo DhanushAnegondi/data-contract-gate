@@ -6,7 +6,9 @@ import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
 
-ADMIN_DSN = os.environ.get("DQ_TEST_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg")
+ADMIN_DSN = os.environ.get(
+    "DCG_TEST_ADMIN_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg"
+)
 
 DDL = (Path(__file__).parent / "ddl.sql").read_text()
 DQ_RESULT = (Path(__file__).parents[3] / "src" / "dqkit" / "dq_result.sql").read_text()

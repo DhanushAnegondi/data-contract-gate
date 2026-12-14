@@ -36,10 +36,7 @@ H11 = NOW.replace(minute=0) - HOUR
 
 @pytest.fixture
 def scratch_dsn():
-    try:
-        admin = psycopg.connect(ADMIN_DSN, autocommit=True, connect_timeout=3)
-    except psycopg.OperationalError:
-        pytest.skip("dcg-postgres is not reachable")
+    admin = psycopg.connect(ADMIN_DSN, autocommit=True, connect_timeout=3)
     name = f"m15_{uuid4().hex[:10]}"
     admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
     dsn = ADMIN_DSN.rsplit("/", 1)[0] + "/" + name
