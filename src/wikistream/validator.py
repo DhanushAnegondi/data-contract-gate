@@ -9,7 +9,7 @@ from pathlib import Path
 
 import psycopg
 
-from obskit import Alert, alert
+from obskit import Alert, alert, notify
 from wikistream import rules as rules_mod
 from wikistream import wire
 from wikistream.rmq import BrokerUnavailable, Delivery, PublishNotConfirmed, Stream
@@ -162,6 +162,7 @@ class Pending:
 
 
 def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> bool:
+    page = None
     try:
         with conn.transaction():
             conn.execute(
@@ -220,16 +221,18 @@ def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> boo
                 (CONSUMER, ctx.contract),
             )
             if halt is not None:
-                _open_halt(conn, ctx, p.last, *halt)
+                page = _open_halt(conn, ctx, p.last, *halt)
     except _Fenced:
         return False
+    if page is not None and (url := os.environ.get("ALERT_WEBHOOK_URL")):
+        notify(url, page)
     return True
 
 
 class _Fenced(Exception): ...
 
 
-def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: int) -> None:
+def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: int) -> Alert | None:
     reason = f"breaker: {window_dlq} of {window_in} dead-lettered in {WINDOW_S} s"
     row = conn.execute(
         "insert into ops.halt (contract, opened_at, reason, window_in, window_dlq, at_offset)"
@@ -237,16 +240,17 @@ def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: i
         " on conflict (contract) where closed_at is null do nothing returning halt_id",
         (ctx.contract, reason, window_in, window_dlq, at_offset),
     ).fetchone()
-    if row is not None:
-        page = Alert(
-            "maxViolationRate",
-            ctx.contract,
-            "page",
-            ctx.owner,
-            reason,
-            f"halt:{ctx.contract}:{row[0]}",
-        )
-        alert(conn, page, os.environ.get("ALERT_WEBHOOK_URL") or None)
+    if row is None:
+        return None
+    page = Alert(
+        "maxViolationRate",
+        ctx.contract,
+        "page",
+        ctx.owner,
+        reason,
+        f"halt:{ctx.contract}:{row[0]}",
+    )
+    return page if alert(conn, page) else None
 
 
 def _halted(conn, contract: str) -> bool:

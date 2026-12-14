@@ -157,6 +157,28 @@ def test_a_halt_pages_through_obskit_so_the_webhook_fires(env, monkeypatch):
     assert scalar(env, "select count(*) from ops.alert where severity = 'page'") == 1
 
 
+def test_a_commit_that_fails_after_the_halt_row_sends_no_webhook_post(env, monkeypatch):
+    posts = []
+    monkeypatch.setattr(
+        "obskit.sink.urllib.request.urlopen",
+        lambda req, timeout: posts.append(req.full_url) or SimpleNamespace(close=lambda: None),
+    )
+    monkeypatch.setenv("ALERT_WEBHOOK_URL", "http://127.0.0.1:9/hook")
+    real = validator._open_halt
+
+    def open_then_fail(*args):
+        real(*args)
+        raise psycopg.OperationalError("commit failed")
+
+    monkeypatch.setattr(validator, "_open_halt", open_then_fail)
+    pending = validator.Pending(first=0, last=599, n_in=600, n_out=600)
+    with psycopg.connect(env.dsn, autocommit=True) as c:
+        with pytest.raises(psycopg.OperationalError):
+            validator._commit(c, validator.context(env.dir), pending, (600, 500))
+    assert posts == []
+    assert scalar(env, "select count(*) from ops.alert where severity = 'page'") == 0
+
+
 class _Done(Exception): ...
 
 
