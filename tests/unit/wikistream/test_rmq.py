@@ -11,7 +11,7 @@ from wikistream import rmq
 
 @pytest.fixture
 def stream():
-    return FakeStream(), "m13-unit"
+    return FakeStream(), "t-unit"
 
 
 def msgs(n, start=0):

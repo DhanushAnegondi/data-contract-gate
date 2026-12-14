@@ -48,7 +48,7 @@ def _score(case_dir: Path) -> dict:
     row = {"id": meta["id"], "label": meta["label"], "expect_check": meta.get("expect_check")}
     try:
         code, report = _run_case(case_dir, meta["id"])
-    except Exception as e:  # one broken case scores as an error and never aborts the run
+    except Exception as e:  # noqa: BLE001 - one broken case scores as an error, never aborts the run
         print(f"catalog: {meta['id']} crashed: {e!r}")
         return {**row, "predicted": "error", "exit": None, "checks_ran": [], "checks_fired": []}
     return {

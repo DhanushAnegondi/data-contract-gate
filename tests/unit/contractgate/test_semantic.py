@@ -139,7 +139,9 @@ def test_compatibility_upgrade_is_safe():
 
 
 def finding(check: str, field: str | None, direction=None, cls="breaking") -> Finding:
-    return Finding(check, "wiki-recentchange", field, direction, 1, cls, None, None, "m")
+    return Finding(
+        check, "wiki-recentchange", cls, "m", field=field, direction=direction, baseline_version=1
+    )
 
 
 def test_field_finding_hits_only_its_readers():

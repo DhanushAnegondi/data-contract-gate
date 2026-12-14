@@ -56,13 +56,10 @@ def buf_breaking(repo: Path, revisions: list[DirRevision], head_dir: Path) -> li
                 Finding(
                     "BUF",
                     "",
-                    name.group(1) if name else None,
-                    None,
-                    version.version,
                     "breaking",
-                    None,
-                    None,
                     f"{annotation['type']}: {annotation['message']}",
+                    field=name.group(1) if name else None,
+                    baseline_version=version.version,
                 )
             )
     return out
@@ -81,12 +78,7 @@ def buf_build(head_root: Path, contract_dir: Path) -> list[Finding]:
         Finding(
             "L05",
             str(contract_dir),
-            None,
-            None,
-            None,
             "lint",
-            None,
-            None,
             f"{contract_dir}/{a['path']}:{a['start_line']}: {a['message']}",
         )
         # build prints its annotations on stderr, mixed with npx's own warnings

@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import uuid
@@ -8,9 +9,11 @@ import httpx
 import pytest
 import yaml
 
+from contractgate.registry import DEFAULT_REGISTRY
+
 ROOT = Path(__file__).resolve().parents[3]
 V1_DIR = ROOT / "contracts/wiki.recentchange/v1"
-REGISTRY_URL = "http://localhost:8080/apis/ccompat/v7"
+REGISTRY_URL = os.environ.get("REGISTRY_URL", DEFAULT_REGISTRY)
 LOGICAL = {"string": "string", "int": "integer", "long": "integer", "boolean": "boolean"}
 
 
@@ -35,11 +38,11 @@ def v1_files() -> dict[str, str]:
 
 
 def subject(tag: str) -> str:
-    return f"m12-{tag}-{uuid.uuid4().hex[:8]}"
+    return f"t-{tag}-{uuid.uuid4().hex[:8]}"
 
 
 def record(*fields: dict) -> dict:
-    return {"type": "record", "name": "R", "namespace": "m12", "fields": list(fields)}
+    return {"type": "record", "name": "R", "namespace": "t", "fields": list(fields)}
 
 
 def mini_files(
@@ -64,7 +67,7 @@ def mini_files(
     contract = {
         "apiVersion": "v3.2.0",
         "kind": "DataContract",
-        "id": "m12-mini",
+        "id": "t-mini",
         "version": "1.0.0",
         "status": "active",
         "schema": [{"name": "r", "logicalType": "object", "properties": props}],
@@ -75,7 +78,7 @@ def mini_files(
         ],
     }
     consumers = {
-        "contract": "m12-mini",
+        "contract": "t-mini",
         "major": 1,
         "consumers": [
             {
@@ -94,7 +97,7 @@ def mini_files(
 
 
 def proto_files(body: str, props: list[tuple[str, str]], readers: list[str]) -> dict[str, str]:
-    files = mini_files("m12-proto", [{"name": "a", "type": "string"}], readers=readers)
+    files = mini_files("t-proto", [{"name": "a", "type": "string"}], readers=readers)
     contract = yaml.safe_load(files["contract.yaml"])
     contract["schema"][0]["properties"] = [
         {"name": n, "logicalType": "string" if t == "string" else "integer", "physicalType": t}
@@ -103,7 +106,7 @@ def proto_files(body: str, props: list[tuple[str, str]], readers: list[str]) -> 
     contract["customProperties"][2]["value"] = "schema.proto"
     return {
         "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
-        "schema.proto": f'syntax = "proto3";\npackage m12;\nmessage M {{\n{body}}}\n',
+        "schema.proto": f'syntax = "proto3";\npackage t;\nmessage M {{\n{body}}}\n',
         "consumers.yaml": files["consumers.yaml"],
     }
 

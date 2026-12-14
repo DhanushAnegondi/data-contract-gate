@@ -32,13 +32,11 @@ def resolve(prior: list[PriorVersion], new: str) -> list[Finding]:
                     Finding(
                         "RES",
                         "",
-                        field,
-                        direction,
-                        version.version,
                         "breaking",
-                        None,
-                        None,
                         message,
+                        field=field,
+                        direction=direction,
+                        baseline_version=version.version,
                     )
                 )
     return out

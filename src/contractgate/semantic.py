@@ -46,13 +46,13 @@ def semantic_diff(old: PriorVersion, new: PriorVersion, consumers: dict) -> list
         Finding(
             check,
             new.contract["id"],
-            field,
-            direction,
-            old.version,
             "breaking",
-            _text(before),
-            _text(after),
             message,
+            field=field,
+            direction=direction,
+            baseline_version=old.version,
+            old=_text(before),
+            new=_text(after),
         )
         for check, field, direction, before, after, message in raw
     ]

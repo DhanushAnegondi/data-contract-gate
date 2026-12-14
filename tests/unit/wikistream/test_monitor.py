@@ -1,36 +1,17 @@
-import os
 from datetime import UTC, datetime, timedelta
-from importlib.resources import files
+
 from pathlib import Path
-from uuid import uuid4
 
 import psycopg
 import pytest
 import yaml
-from psycopg import sql
+from tests.scratch_db import migrated_database
 
 from wikistream import monitor
 
 CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
 CONTRACT = CONTRACTS / "wiki.recentchange/v1/contract.yaml"
 LIMITS = monitor.limits(yaml.safe_load(CONTRACT.read_text()))
-
-ADMIN_DSN = os.environ.get(
-    "DCG_TEST_ADMIN_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg"
-)
-DDL = (
-    (files("obskit") / "schema.sql").read_text()
-    + """
-create schema mart;
-create table ops.stream_commit (
-  consumer_id text not null, stream text not null, first_offset bigint not null,
-  n_in int not null, n_out int not null, n_dlq int not null, committed_at timestamptz not null);
-create table ops.dlq_index (
-  dlq_key text primary key, failed_at timestamptz not null, triage text);
-create table mart.wiki_hourly (
-  wiki text not null, hour timestamptz not null, final boolean not null, primary key (wiki, hour));
-"""
-)
 
 NOW = datetime(2026, 12, 14, 12, 30, tzinfo=UTC)
 NOW_MS = 1_797_251_400_000
@@ -42,17 +23,8 @@ H11 = NOW.replace(minute=0) - HOUR
 
 @pytest.fixture
 def scratch_dsn():
-    admin = psycopg.connect(ADMIN_DSN, autocommit=True, connect_timeout=3)
-    name = f"m15_{uuid4().hex[:10]}"
-    admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
-    dsn = ADMIN_DSN.rsplit("/", 1)[0] + "/" + name
-    with psycopg.connect(dsn, autocommit=True) as conn:
-        conn.execute(DDL)
-    try:
+    with migrated_database() as dsn:
         yield dsn
-    finally:
-        admin.execute(sql.SQL("drop database {} with (force)").format(sql.Identifier(name)))
-        admin.close()
 
 
 @pytest.fixture
@@ -67,19 +39,28 @@ def metric(pg, at, name, value):
 
 def commit(pg, at, n_in, n_dlq, stream="rc.raw", first=0):
     pg.execute(
-        "insert into ops.stream_commit values ('validator', %s, %s, %s, %s, %s, %s)",
-        (stream, first, n_in, n_in - n_dlq, n_dlq, at),
+        "insert into ops.stream_commit (consumer_id, stream, first_offset, last_offset, n_in,"
+        " n_out, n_dlq, committed_at) values ('validator', %s, %s, %s, %s, %s, %s, %s)",
+        (stream, first, first + n_in - 1, n_in, n_in - n_dlq, n_dlq, at),
     )
 
 
 def dlq(pg, key, failed_at, triage=None):
-    pg.execute("insert into ops.dlq_index values (%s, %s, %s)", (key, failed_at, triage))
+    pg.execute(
+        "insert into ops.dlq_index (dlq_key, stage, input_stream, rule_id, failed_at, triage)"
+        " values (%s, 'validator', 'rc.raw', 'R001', %s, %s)",
+        (key, failed_at, triage),
+    )
 
 
 def mart_hours(pg, hours, final=True):
     for wiki in ("enwiki", "dewiki"):
         for h in hours:
-            pg.execute("insert into mart.wiki_hourly values (%s, %s, %s)", (wiki, h, final))
+            pg.execute(
+                "insert into mart.wiki_hourly (wiki, hour, events, edits, new_pages, bot_events,"
+                " distinct_editors, bytes_delta, final) values (%s, %s, 0, 0, 0, 0, 0, 0, %s)",
+                (wiki, h, final),
+            )
 
 
 def by_check(results):
@@ -184,7 +165,7 @@ def test_every_check_pages_or_warns_at_its_own_severity(pg, monkeypatch):
 
 def test_final_hour_is_due_after_h_plus_75_minutes_not_at_it(pg):
     due = datetime(2026, 12, 14, 12, 15, tzinfo=UTC)
-    mart_hours(pg, [due - 2 * HOUR])
+    mart_hours(pg, [datetime(2026, 12, 14, 10, tzinfo=UTC)])
     assert by_check(monitor.collect(pg, due, LIMITS))["missing_values"].ok
     late = by_check(monitor.collect(pg, due + timedelta(milliseconds=1), LIMITS))
     assert not late["missing_values"].ok

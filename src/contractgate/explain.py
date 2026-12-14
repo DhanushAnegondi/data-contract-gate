@@ -13,8 +13,7 @@ import jsonschema
 MARKER = "<!-- contract-gate-explain -->"
 MODEL = "claude-sonnet-5-5"  # docs/sources/claude-api.md cl-1
 PROMPT_VERSION = "2"
-# USD per token, input and output. UNVERIFIED: no card in docs/sources/claude-api.md;
-# taken from the claude-api skill model table (cached 2026-11-03).
+# USD per token, input and output: platform.claude.com/docs/en/about-claude/pricing (2026-12-14)
 PRICES = {"claude-sonnet-5-5": (2e-6, 10e-6)}
 MAX_TOKENS = 2000
 TIMEOUT_S = 30.0
@@ -168,7 +167,7 @@ def explain(report: dict, client, cache_dir: Path) -> dict:
     try:
         note, usage = call_model(client, report)
         errors = validate_note(note, report)
-    except Exception as e:  # advisory: any API or parse failure becomes the template
+    except Exception as e:  # noqa: BLE001 - advisory: any API or parse failure becomes the template
         return fallback(type(e).__name__)
     if errors:
         return fallback("; ".join(errors))
@@ -222,19 +221,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("contractgate explain: skipped, ANTHROPIC_API_KEY is not set")
         return 0
+    report = json.loads(args.report.read_text())
     try:
-        report = json.loads(args.report.read_text())
-        try:
-            client = make_client()
-        except Exception as e:  # missing optional extra or bad client config
-            print(f"contractgate explain: template note, {type(e).__name__}", file=sys.stderr)
-            client = None
-        result = explain(report, client, args.cache_dir)
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(render(result))
-        sidecar = args.out.with_suffix(".json")
-        if sidecar != args.out:
-            sidecar.write_text(json.dumps(result, indent=2))
-    except Exception as e:  # advisory: never fail the CI step
-        print(f"contractgate explain: no note written, {type(e).__name__}", file=sys.stderr)
+        client = make_client()
+    except Exception as e:  # noqa: BLE001 - missing optional extra or bad client config
+        print(f"contractgate explain: template note, {type(e).__name__}", file=sys.stderr)
+        client = None
+    result = explain(report, client, args.cache_dir)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(render(result))
+    sidecar = args.out.with_suffix(".json")
+    if sidecar != args.out:
+        sidecar.write_text(json.dumps(result, indent=2))
     return 0

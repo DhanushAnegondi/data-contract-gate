@@ -1,3 +1,4 @@
+import dataclasses
 import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -24,12 +25,14 @@ class PriorVersion:
 class Finding:
     check: str
     contract: str
-    field: str | None
-    direction: Literal["backward", "forward", "both"] | None
-    baseline_version: int | None
+    field: str | None = dataclasses.field(default=None, kw_only=True)
+    direction: Literal["backward", "forward", "both"] | None = dataclasses.field(
+        default=None, kw_only=True
+    )
+    baseline_version: int | None = dataclasses.field(default=None, kw_only=True)
     failure_class: Literal["breaking", "lint", "infra", "info"]
-    old: str | None
-    new: str | None
+    old: str | None = dataclasses.field(default=None, kw_only=True)
+    new: str | None = dataclasses.field(default=None, kw_only=True)
     message: str
 
 

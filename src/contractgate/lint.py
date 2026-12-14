@@ -24,7 +24,7 @@ MODES = {
     "FULL",
     "FULL_TRANSITIVE",
 }
-ODCS_SCHEMA = Path(__file__).resolve().parents[2] / "schemas/odcs-json-schema-v3.2.0-20261029.json"
+ODCS_SCHEMA = Path(__file__).with_name("odcs-json-schema-v3.2.0-20261029.json")
 # shortcut: regex over message fields, not a protobuf parser; buf parses for real in check
 PROTO_FIELD = re.compile(
     r"^\s*((?:optional\s+|repeated\s+)?(?:map<[^>]+>|[\w.]+))\s+(\w+)\s*=\s*\d+", re.M
@@ -90,7 +90,7 @@ def avro_type_name(t: object) -> object:
 def lint(contract_dir: Path, odcs_schema: dict, base_contract: dict | None) -> list[Finding]:
     def finding(check: str, message: str, field: str | None = None, old=None, new=None) -> Finding:
         return Finding(
-            check, cid, field, None, None, "lint", old, new, f"{contract_dir}: {message}"
+            check, cid, "lint", f"{contract_dir}: {message}", field=field, old=old, new=new
         )
 
     cid = contract_dir.as_posix()

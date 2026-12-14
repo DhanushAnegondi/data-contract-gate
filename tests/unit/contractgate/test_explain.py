@@ -299,22 +299,19 @@ def cli(tmp_path, monkeypatch, client, report=None, out=None, cache=None):
     return explain.main(["--report", str(report), "--out", str(out), "--cache-dir", str(cache)])
 
 
-def test_main_io_failures_exit_0_with_one_stderr_line(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("case", ["missing report", "bad report json", "out write"])
+def test_main_raises_on_an_unreadable_report_or_an_unwritable_out(tmp_path, monkeypatch, case):
     blocker = tmp_path / "file"
     blocker.write_text("x")
     bad_json = tmp_path / "bad.json"
     bad_json.write_text("{")
-    cases = {
+    kwargs = {
         "missing report": {"report": tmp_path / "nope.json"},
         "bad report json": {"report": bad_json},
-        "cache write": {"cache": blocker / "sub"},
         "out write": {"out": blocker / "explain.md"},
-    }
-    for name, kwargs in cases.items():
-        assert cli(tmp_path, monkeypatch, FakeClient(with_note()), **kwargs) == 0, name
-        err = capsys.readouterr().err.strip().splitlines()
-        if name != "cache write":
-            assert len(err) == 1 and "explain" in err[0], name
+    }[case]
+    with pytest.raises((OSError, ValueError)):
+        cli(tmp_path, monkeypatch, FakeClient(with_note()), **kwargs)
 
 
 def test_main_cache_write_failure_still_writes_note(tmp_path, monkeypatch):

@@ -2,7 +2,7 @@ from uuid import uuid4
 
 import dq_seed as s
 import pytest
-from conftest import dsn_for
+from conftest import SEARCH_PATH
 
 from dqkit import Check, discover, main, run
 
@@ -114,18 +114,16 @@ def test_violations_are_capped_at_one_thousand_rows(pg_tx, tmp_path):
         ({"pyboom.warn.py": FILES["pyboom.warn.py"]}, 2),
     ],
 )
-def test_main_exit_code_gates_on_error_severity_violations(
-    schema, tmp_path, monkeypatch, files, code
-):
-    monkeypatch.setenv("PG_DSN", dsn_for(schema))
-    monkeypatch.setenv("DQ_SEARCH_PATH", schema)
+def test_main_exit_code_gates_on_error_severity_violations(dsn, tmp_path, monkeypatch, files, code):
+    monkeypatch.setenv("PG_DSN", dsn)
+    monkeypatch.setenv("DQ_SEARCH_PATH", SEARCH_PATH)
     monkeypatch.setenv("DQ_CHECKS_DIR", str(make_dir(tmp_path, files)))
     assert main(["run"]) == code
 
 
-def test_main_only_runs_the_named_check(schema, pg, tmp_path, monkeypatch):
-    monkeypatch.setenv("PG_DSN", dsn_for(schema))
-    monkeypatch.setenv("DQ_SEARCH_PATH", schema)
+def test_main_only_runs_the_named_check(dsn, pg, tmp_path, monkeypatch):
+    monkeypatch.setenv("PG_DSN", dsn)
+    monkeypatch.setenv("DQ_SEARCH_PATH", SEARCH_PATH)
     make_dir(tmp_path, FILES)
     assert main(["run", "--checks-dir", str(tmp_path), "--only", "ok"]) == 0
     assert pg.execute("select check_id from dq_result").fetchall() == [("ok",)]
@@ -137,14 +135,14 @@ def test_main_exits_2_when_the_database_is_unreachable(tmp_path, monkeypatch):
     assert main(["run", "--checks-dir", str(tmp_path)]) == 2
 
 
-def test_main_exits_2_for_a_badly_named_check_file(schema, tmp_path, monkeypatch):
-    monkeypatch.setenv("PG_DSN", dsn_for(schema))
+def test_main_exits_2_for_a_badly_named_check_file(dsn, tmp_path, monkeypatch):
+    monkeypatch.setenv("PG_DSN", dsn)
     make_dir(tmp_path, {"stray.sql": "select 1 where false"})
     assert main(["run", "--checks-dir", str(tmp_path)]) == 2
 
 
-def test_main_exits_2_when_dq_result_cannot_be_written(schema, pg, tmp_path, monkeypatch):
-    monkeypatch.setenv("PG_DSN", dsn_for(schema))
+def test_main_exits_2_when_dq_result_cannot_be_written(dsn, pg, tmp_path, monkeypatch):
+    monkeypatch.setenv("PG_DSN", dsn)
     pg.execute("drop table dq_result")
     make_dir(tmp_path, {"ok.error.sql": FILES["ok.error.sql"]})
     assert main(["run", "--checks-dir", str(tmp_path)]) == 2

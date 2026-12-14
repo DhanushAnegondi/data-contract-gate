@@ -36,7 +36,7 @@ def register(subject, schema):
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     tag = uuid.uuid4().hex[:8]
-    db = f"m13_{tag}"
+    db = f"t_{tag}"
     with psycopg.connect(ADMIN, autocommit=True) as c:
         c.execute(sql.SQL("create database {}").format(sql.Identifier(db)))
     dsn = ADMIN.rsplit("/", 1)[0] + "/" + db

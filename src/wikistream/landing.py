@@ -60,7 +60,9 @@ def to_landing_row(
     }
 
 
-def write_files(rows: list[dict], root: Path, stream: str, first: int, last: int):
+def write_files(
+    rows: list[dict], root: Path, stream: str, first: int, last: int
+) -> list[LandedFile]:
     by_hour = defaultdict(list)
     for row in rows:
         by_hour[row["event_ts_ms"] // MS_HOUR * MS_HOUR].append(row)
