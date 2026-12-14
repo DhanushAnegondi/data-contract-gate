@@ -23,7 +23,7 @@ class DirRevision:
 class History:
     versions: list[PriorVersion]
     dir_revisions: list[DirRevision]
-    skipped: dict[Path, str]  # contract.yaml path -> first sha where it was not a mapping
+    skipped: dict[Path, str]  # contract.yaml path -> first sha where it was not a valid contract
 
 
 def subject_history(repo: Path, ref: str, subject: str) -> History:
@@ -34,7 +34,7 @@ def subject_history(repo: Path, ref: str, subject: str) -> History:
     trees: list[str] = []
     skipped: dict[Path, str] = {}
     for sha, contract_dir, contract in _snapshots(repo, ref, subject):
-        if contract is None:
+        if contract is None or not isinstance(custom(contract).get("schemaFile"), str):
             skipped.setdefault(contract_dir / "contract.yaml", sha)
             continue
         schema_text = blob(repo, sha, contract_dir / custom(contract)["schemaFile"])
@@ -52,18 +52,35 @@ def subject_history(repo: Path, ref: str, subject: str) -> History:
 
 
 def contracts_at(repo: Path, sha: str) -> Iterator[tuple[Path, dict | None]]:
-    """Every contract dir in the tree of `sha` with its contract.yaml, None if not a mapping."""
+    """Every contract dir in the tree of `sha` with its contract.yaml, None if not valid."""
     listing = git(repo, "ls-tree", "-r", "-z", "--name-only", sha, "--", "contracts/")
     for name in sorted(n for n in listing.split("\0") if CONTRACT_FILE.fullmatch(n)):
-        yield Path(name).parent, _mapping(blob(repo, sha, Path(name)) or "")
+        yield Path(name).parent, contract_doc(blob(repo, sha, Path(name)) or "")
 
 
-def _mapping(text: str) -> dict | None:
+def contract_doc(text: str) -> dict | None:
+    """A contract mapping whose customProperties is a list of property entries, else None."""
+    doc = _parsed(text)
+    if not isinstance(doc, dict) or not _list_of_mappings(doc.get("customProperties")):
+        return None
+    return doc if all("property" in p for p in doc.get("customProperties") or []) else None
+
+
+def consumers_doc(text: str | None) -> dict | None:
+    """A consumers mapping whose consumers is a list of mappings ({} if absent), else None."""
+    doc = _parsed(text or "{}")
+    return doc if isinstance(doc, dict) and _list_of_mappings(doc.get("consumers")) else None
+
+
+def _list_of_mappings(value: object) -> bool:
+    return isinstance(value or [], list) and all(isinstance(v, dict) for v in value or [])
+
+
+def _parsed(text: str) -> object:
     try:
-        doc = yaml.safe_load(text)
+        return yaml.safe_load(text)
     except yaml.YAMLError:
         return None
-    return doc if isinstance(doc, dict) else None
 
 
 def _snapshots(repo: Path, ref: str, subject: str) -> Iterator[tuple[str, Path, dict | None]]:
