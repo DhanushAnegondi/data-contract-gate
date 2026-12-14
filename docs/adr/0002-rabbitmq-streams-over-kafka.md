@@ -1,11 +1,11 @@
 # ADR 0002: RabbitMQ streams over Kafka
 
-Status: proposed (2026-12-14, run 2026-12-14-M0.3; amended in M0.3b after review). Stack fixed by the lead; this records the consequences.
+Status: proposed (2026-12-14; amended twice after design review). The stack is fixed by the project scope; this records the consequences.
 One-way door: stream layout and the offset model shape every consumer.
 
 ## Context
 The pipeline needs an append-only log with offsets, replay from any point, retention, and publisher confirms, on one
-laptop with the fewest moving parts (PLAN non-goals: no Kafka).
+laptop with the fewest moving parts (project non-goal: no Kafka).
 
 ## Decision
 RabbitMQ 4 streams over AMQP 0.9.1 with pika: `x-queue-type=stream` [rmq-1], retention by `x-max-age` and
@@ -23,12 +23,12 @@ through `wikistream.rmq.Stream`: consume with an idle tick, bounded `read_range 
 - Schema registry clients and `auto.register.schemas`: not used; the producer only looks ids up [A2.2].
 
 ## Alternatives
-Kafka (KRaft) + Confluent serializers: more components, rejected by the lead. Plain RabbitMQ queues: destructive reads,
+Kafka (KRaft) + Confluent serializers: more components, outside the project scope. Plain RabbitMQ queues: destructive reads,
 no replay. Rejected.
 
 ## Consequences and reverse trigger
 pika 1.5.1 BlockingConnection is deprecated [P2.4, pika-4] and waits per message in confirm mode; the publish
-mechanism is M1.3's choice inside `wikistream.rmq`, proven against the p99 < 20 ms SLO by a measured test. Reverse trigger:
-the measured validator maximum (M3.1) is below 2x the measured peak source rate, or a second ordering domain is needed:
+mechanism lives inside `wikistream.rmq`, proven against the p99 < 20 ms SLO by a measured test. Reverse trigger:
+the validator maximum measured by the load test is below 2x the measured peak source rate, or a second ordering domain is needed:
 then RabbitMQ super streams or Kafka, decided by a new ADR. At 10x volume the 10 GB byte cap holds about one day per
 stream (design section 1): raise disk or lower retention by a new ADR.

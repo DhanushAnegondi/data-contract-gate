@@ -1,6 +1,6 @@
 # ADR 0001: compatibility mode per subject
 
-Status: proposed (2026-12-14, run 2026-12-14-M0.3; amended in M0.3b after review). One-way door: a looser mode lets versions in that a stricter mode
+Status: proposed (2026-12-14; amended twice after design review). One-way door: a looser mode lets versions in that a stricter mode
 would reject, and those versions cannot be taken back out of retention.
 
 ## Context
@@ -16,7 +16,11 @@ read again from 7 days of stream retention and 35 days of landing files. Facts:
 - Shared subjects (more than one consumer, or read from retention): FULL_TRANSITIVE. Today: `wiki.recentchange.v1`,
   `wiki.recentchange.v2`.
 - A subject with exactly one consumer that never replays may use BACKWARD_TRANSITIVE (spec decision); none exists now.
-- The gate checks `POST /compatibility/subjects/{subject}/versions` (all versions), never `/latest`.
+- The gate checks `POST /compatibility/subjects/{subject}/versions` (all versions), never `/latest`. Apicurio applies
+  a non-transitive mode to every version it holds, so for a non-transitive mode the gate seeds only the latest prior
+  version into its throwaway registry.
+- History and prior versions are keyed by registry subject, not by directory; two directories may not declare the same
+  subject (enforced from the next gate release).
 - The gate reads the mode from the base contract; a downgrade in place is a breaking finding (S07).
 - Under FULL_TRANSITIVE any change to a field's accepted domain (in_set, nullability, range, length, regex, a rule
   added or removed), in either direction, is breaking in place (design section 6, S01).

@@ -1,6 +1,6 @@
 # ADR 0003: validator failure policy
 
-Status: proposed (2026-12-14, run 2026-12-14-M0.3; amended in M0.3b after review). One-way door for consumers: it defines what "clean" promises.
+Status: proposed (2026-12-14; amended twice after design review). One-way door for consumers: it defines what "clean" promises.
 
 ## Context
 Isolated bad records must not stop good data; a producer that breaks in bulk must not leak half the data quietly
@@ -25,6 +25,6 @@ Drop bad records: loses data, no replay. Rejected. Halt on the first bad record:
 Rejected. DLQ without breaker: a schema break sends everything to the DLQ and the stream runs on. Rejected.
 
 ## Consequences and reverse trigger
-The 5% cap is from the spec, not measured. M3.1 measures the normal violation rate on live traffic; if it exceeds
-0.5% (one tenth of the cap), the rules or the cap are wrong and come back to the lead. The min-500 floor means a halt
+The 5% cap is from the spec, not measured. The load test measures the normal violation rate on live traffic; if it exceeds
+0.5% (one tenth of the cap), the rules or the cap are wrong and get a new ADR. The min-500 floor means a halt
 needs at least 25 bad records in 5 minutes.

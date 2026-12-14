@@ -1,6 +1,6 @@
 # ADR 0004: Parquet landing files with a Postgres manifest
 
-Status: proposed (2026-12-14, run 2026-12-14-M0.3; amended in M0.3b after review). One-way door: the landing row shape and its 35-day retention
+Status: proposed (2026-12-14; amended twice after design review). One-way door: the landing row shape and its 35-day retention
 decide what the marts can be rebuilt from.
 
 ## Context
@@ -19,8 +19,8 @@ transaction that refuses an input older than the stored `max_file_id`.
 - B: increment mart counters in the lander transaction. Needs a seen-event table and per-editor rows in Postgres
   (forbidden), and still needs path A for recovery. Rejected.
 - Iceberg or another table format: one writer and one file layout do not need it (de-design: refuse a table format
-  for one engine and one writer). Rejected by the lead too.
-- Event rows in Postgres staging: forbidden by the lead.
+  for one engine and one writer). Rejected.
+- Event rows in Postgres staging: out of scope, Postgres holds no raw events.
 
 ## Consequences and reverse trigger
 Readers must never list directories; they read the manifest. Retention 35 days: marts older than that cannot be
