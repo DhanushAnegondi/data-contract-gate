@@ -2,7 +2,7 @@ apiVersion: v3.2.0
 kind: DataContract
 id: wiki-recentchange
 name: wiki.recentchange
-version: 1.0.0
+version: 1.1.0
 status: active
 domain: wiki
 description:
@@ -180,6 +180,11 @@ schema:
             dimension: accuracy
             severity: error
             description: Null passes; checked only when present.
+      - name: server_name
+        logicalType: string
+        physicalType: '["null","string"]'
+        required: false
+        description: Host of the wiki, for example en.wikipedia.org.
 slaProperties:
   - id: freshness
     property: latency
