@@ -55,7 +55,7 @@ any step fails. The gate steps build a throwaway git repository, so the reposito
 
 ## How it works
 
-![As-built stack: Wikimedia EventStreams SSE feeds the producer, which writes Avro with a schema id to the rc.raw stream; the validator reads rc.raw and writes rc.clean and rc.dlq; a translator writes rc.v2.clean; the lander writes Parquet files and a manifest; the hourly job and a Spark daily job write marts in Postgres 17; obskit and dqkit write ops.alert and ops.dq_result; GitHub Actions runs the contract gate against a throwaway Apicurio registry; Claude explain is an optional advisory note](docs/figures/stack.png)
+![As-built stack: Wikimedia EventStreams SSE feeds the producer, which writes Avro with a schema id to the rc.raw stream; the validator reads rc.raw and writes rc.clean and rc.dlq; a translator writes rc.v2.clean; the lander writes Parquet files and a manifest; the hourly job writes marts in Postgres 17, and a Spark daily job writes daily Parquet that load-daily upserts into the marts; obskit and dqkit write ops.alert and ops.dq_result; GitHub Actions runs the contract gate against a throwaway Apicurio registry; Claude explain is an optional advisory note](docs/figures/stack.png)
 
 The stack as built, from [compose.yaml](compose.yaml) and [ci.yml](.github/workflows/ci.yml). The path in the middle is
 the data. The bottom is CI. Source: [stack.html](docs/figures/stack.html).

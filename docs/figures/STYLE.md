@@ -3,10 +3,11 @@ Studied: the figures of one public article on agent harnesses (4 figures measure
 repo; nothing copied). Palette values below are the most frequent pixel colours, measured, at 1456 px wide.
 ## Palette (hex, measured)
 - Ground: white `#ffffff` (whole figure, no grid, no tint, no shadow).
-- Ink: black `#000000` for borders, arrows, titles; text grey `#666666`; chip grey `#4b4b4b`, near-black `#232323`.
+- Ink: black `#000000` for borders, arrows, titles; text grey `#666666` on white, grey `#4b4b4b` on lavender `#dee1f2`
+  (6.7:1; `#666666` is 4.4:1 there and fails AA); chip grey `#4b4b4b`, near-black `#232323`.
 - Fills, one per role: beige `#f2edde` (inputs), lavender `#dee1f2` with blue text `#5b6ac0` (the model/engine box),
   pale green `#eff9ef` (the system container), amber `#f0ca7d` (state/memory), red `#c13e3e` (tools/actions, dashed
-  border, white text), purple `#aa52cd` (summaries/results), teal `#068e83` (reasoning). Light panel `#f5f5f5`.
+  border, white text), purple `#8d3db0` (summaries/results; white text 6.1:1, the measured `#aa52cd` gave 4.4:1), teal `#068e83` (reasoning). Light panel `#f5f5f5`.
 - Rule: a fill means a role and keeps it in every figure; at most 5 hues per figure.
 ## Type
 - Sans: Inter-like grotesque. Title 700 about 40 px; column headings 700 about 28 px; box labels 600-700 24-30 px;
