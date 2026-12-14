@@ -65,7 +65,7 @@ Mismatches: none (0).
 
 ## Rerun command
 
-From the repository root (the repository root), with the local git-ignored captures
+From the repository root, with the local git-ignored captures
 present under `data/recompute/`:
 
 ```bash
