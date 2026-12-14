@@ -69,20 +69,3 @@ Protobuf head runs `buf breaking . --against <prior>` for every prior with `brea
 | proto-s01-description-edit | protobuf | safe | S01 | buf FILE: safe | A field description reworded; safe list. |
 | proto-s05-latency-tightened | protobuf | safe | S05 | buf FILE: safe | SLA latency 5 m -> 3 m. |
 | proto-s07-mode-upgraded | protobuf | safe | S07 | buf FILE: safe | compatibility BACKWARD -> FULL_TRANSITIVE. |
-
-## HOLDOUT ROWS (12): strip everything from this line down before the builder reads this file; case dirs live in build-notes/data-contract-gate/catalog-holdout/
-
-| id | format | label | expect_check | machine verdict | why (rule it rests on) |
-|---|---|---|---|---|---|
-| avro-reg-sol-readd-as-string | avro | breaking | REG | registry: breaking | Sol 5: v1 has edit_size int default 0, v2 drops it, head re-adds edit_size as string default ''. head vs v2 is compatible; head vs v1 conflicts on the type, so only an all-versions check catches it. |
-| avro-s04-default-flipped | avro | breaking | S04 | registry: safe (blind to contract.yaml) | edit_count default 0 -> 1. Avro compatibility ignores default values, but resolved records differ for old writers (S04 default changed). |
-| avro-s06-field-removed-consumer-reads | avro | breaking | S06 | registry: safe (blind to contract.yaml) | minor (default null) removed. Avro compatibility passes (default covers it) but lander and translator-v2 read minor (S06, Sol 2). |
-| avro-s07-mode-downgrade | avro | breaking | S07 | registry: safe (blind to contract.yaml) | compatibility FULL_TRANSITIVE -> FULL (ADR 0001). Schema unchanged. |
-| avro-reg-field-added-with-default | avro | safe | REG | registry: safe | edit_summary string default '' added, no rule, no consumer. Avro 5.2 + 5.3: both directions resolve. |
-| avro-res-enum-symbol-added-with-default | avro | safe | RES | registry: safe | Enum has default EDIT in v1; head adds CATEGORIZE. Avro 5.5: an old reader maps the unknown symbol to its default. |
-| avro-s05-latency-tightened | avro | safe | S05 | registry: safe | SLA latency 5 m -> 3 m: a stronger promise, no consumer loses anything. |
-| proto-buf-int32-to-int64-same-wire | protobuf | breaking | BUF | buf FILE: breaking | namespace int32 -> int64: same varint wire type, but buf FILE has FIELD_SAME_TYPE (strictest category, A7.2). The naive wire-compatible reading says safe. |
-| proto-s01-in-set-mixed | protobuf | breaking | S01 | buf FILE: safe | R003 loses 'external' and gains 'import': set size equal, mixed direction. Any domain change is breaking (S01). |
-| proto-s01-range-shifted | protobuf | breaking | S01 | buf FILE: safe | R004 -2..32767 -> 0..40000: narrowed at the low end, widened at the high end. Mixed direction, breaking. |
-| proto-s02-key-order-swapped | protobuf | breaking | S02 | buf FILE: safe | Composite key (event_id, wiki) becomes (wiki, event_id): same set, positions swapped (S02 key order). |
-| proto-buf-field-deleted-reserved | protobuf | safe | BUF | buf FILE: breaking | edit_note = 12 deleted with `reserved 12;` and `reserved "edit_note";`, no consumer reads it (A7.4, design s6 step 7: reserved fixes it). |
