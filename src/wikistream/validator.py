@@ -10,8 +10,8 @@ from pathlib import Path
 import psycopg
 
 from obskit import Alert, alert, notify
+from wikistream import ledger, wire
 from wikistream import rules as rules_mod
-from wikistream import wire
 from wikistream.rmq import BrokerUnavailable, Delivery, PublishNotConfirmed, Stream
 from wikistream.rules import Rule
 from wikistream.schemas import RegistryUnavailable, SchemaCache, UnknownSchemaId, load_contract
@@ -136,20 +136,6 @@ def context(contract_dir: Path) -> Context:
     )
 
 
-def lock(conn, stream: str) -> bool:
-    return conn.execute(
-        "select pg_try_advisory_lock(hashtext(%s), hashtext(%s))", (CONSUMER, stream)
-    ).fetchone()[0]
-
-
-def _next_offset(conn, stream: str) -> int:
-    return conn.execute(
-        "select coalesce(max(last_offset), -1) + 1 from ops.stream_commit"
-        " where consumer_id = %s and stream = %s",
-        (CONSUMER, stream),
-    ).fetchone()[0]
-
-
 @dataclass
 class Pending:
     first: int = -1
@@ -165,28 +151,16 @@ def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> boo
     page = None
     try:
         with conn.transaction():
-            conn.execute(
-                "select pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                (f"stream_commit:{CONSUMER}:{ctx.raw}",),
-            )
-            cur = conn.execute(
-                "insert into ops.stream_commit"
-                " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
-                " select %(c)s, %(s)s, %(first)s, %(last)s, %(n_in)s, %(n_out)s, %(n_dlq)s"
-                " where %(first)s > (select coalesce(max(last_offset), -1)"
-                "   from ops.stream_commit where consumer_id = %(c)s and stream = %(s)s)"
-                " on conflict do nothing",
-                {
-                    "c": CONSUMER,
-                    "s": ctx.raw,
-                    "first": p.first,
-                    "last": p.last,
-                    "n_in": p.n_in,
-                    "n_out": p.n_out,
-                    "n_dlq": len(p.dead),
-                },
-            )
-            if cur.rowcount == 0:
+            if not ledger.insert_commit(
+                conn,
+                CONSUMER,
+                ctx.raw,
+                p.first,
+                p.last,
+                n_in=p.n_in,
+                n_out=p.n_out,
+                n_dlq=len(p.dead),
+            ):
                 raise _Fenced
             conn.cursor().executemany(
                 "insert into ops.dlq_index (dlq_key, stage, input_stream, input_offset, src_offset,"
@@ -214,12 +188,7 @@ def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> boo
                     ("max_produced_at_ms", labels, p.max_produced),
                 ],
             )
-            conn.execute(
-                "insert into ops.consumer_version (consumer_id, contract, major, last_seen_at)"
-                " values (%s, %s, 1, now()) on conflict (consumer_id, contract, major)"
-                " do update set last_seen_at = excluded.last_seen_at",
-                (CONSUMER, ctx.contract),
-            )
+            ledger.heartbeat(conn, CONSUMER, ctx.contract, 1)
             if halt is not None:
                 page = _open_halt(conn, ctx, p.last, *halt)
     except _Fenced:
@@ -311,7 +280,7 @@ def run(ctx: Context, stream: Stream, conn, stop_after: int | None = None) -> in
     pending = Pending()
     batch: list[Delivery] = []
     batch_at = last_commit = time.monotonic()
-    feed = stream.consume(ctx.raw, _next_offset(conn, ctx.raw), PREFETCH, IDLE_S)
+    feed = stream.consume(ctx.raw, ledger.next_offset(conn, CONSUMER, ctx.raw), PREFETCH, IDLE_S)
     try:
         for d in feed:
             if d is not None:
@@ -369,12 +338,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         while True:
             try:
-                if lock_conn is None or lock_conn.closed:
-                    lock_conn = psycopg.connect(dsn, autocommit=True)
-                    if not lock(lock_conn, ctx.raw):
-                        print(f"validate: {CONSUMER} on {ctx.raw} already holds the advisory lock")
-                        return FENCED
-                lock_conn.execute("select 1")
+                lock_conn = ledger.lock(dsn, CONSUMER, ctx.raw, lock_conn)
+                if lock_conn is None:
+                    print(f"validate: {CONSUMER} on {ctx.raw} already holds the advisory lock")
+                    return FENCED
                 with psycopg.connect(dsn, autocommit=True) as conn:
                     stream = Stream(url)
                     try:

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import psycopg
 
+from wikistream import ledger, wire
 from wikistream import rules as rules_mod
-from wikistream import wire
-from wikistream.rmq import BrokerUnavailable, Delivery, Stream
+from wikistream.rmq import BrokerUnavailable, Delivery, PublishNotConfirmed, Stream
 from wikistream.rules import Rule
 from wikistream.schemas import RegistryUnavailable, SchemaCache, UnknownSchemaId, load_contract
 from wikistream.validator import (
@@ -139,20 +139,6 @@ def context(from_dir: Path, to_dir: Path) -> Context:
     )
 
 
-def lock(conn, stream: str) -> bool:
-    return conn.execute(
-        "select pg_try_advisory_lock(hashtext(%s), hashtext(%s))", (CONSUMER, stream)
-    ).fetchone()[0]
-
-
-def _next_offset(conn, stream: str) -> int:
-    return conn.execute(
-        "select coalesce(max(last_offset), -1) + 1 from ops.stream_commit"
-        " where consumer_id = %s and stream = %s",
-        (CONSUMER, stream),
-    ).fetchone()[0]
-
-
 @dataclass
 class Window:
     first: int = -1
@@ -163,24 +149,16 @@ class Window:
 
 def commit(conn, ctx: Context, w: Window) -> bool:
     with conn.transaction():
-        cur = conn.execute(
-            "insert into ops.stream_commit"
-            " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
-            " select %(c)s, %(s)s, %(first)s, %(last)s, %(n_in)s, %(n_out)s, %(n_dlq)s"
-            " where %(first)s > (select coalesce(max(last_offset), -1)"
-            "   from ops.stream_commit where consumer_id = %(c)s and stream = %(s)s)"
-            " on conflict do nothing",
-            {
-                "c": CONSUMER,
-                "s": ctx.inp,
-                "first": w.first,
-                "last": w.last,
-                "n_in": w.n_out + len(w.dead),
-                "n_out": w.n_out,
-                "n_dlq": len(w.dead),
-            },
-        )
-        if cur.rowcount == 0:
+        if not ledger.insert_commit(
+            conn,
+            CONSUMER,
+            ctx.inp,
+            w.first,
+            w.last,
+            n_in=w.n_out + len(w.dead),
+            n_out=w.n_out,
+            n_dlq=len(w.dead),
+        ):
             return False
         conn.cursor().executemany(
             "insert into ops.dlq_index (dlq_key, stage, input_stream, input_offset, src_offset,"
@@ -200,19 +178,14 @@ def commit(conn, ctx: Context, w: Window) -> bool:
                 for x in w.dead
             ],
         )
-        conn.execute(
-            "insert into ops.consumer_version (consumer_id, contract, major, last_seen_at)"
-            " values (%s, %s, 1, now()) on conflict (consumer_id, contract, major)"
-            " do update set last_seen_at = excluded.last_seen_at",
-            (CONSUMER, ctx.contract),
-        )
+        ledger.heartbeat(conn, CONSUMER, ctx.contract, 1)
     return True
 
 
 def run(ctx: Context, stream: Stream, conn, stop_after: int | None = None) -> int:
     w, batch = Window(), []
     batch_at = last_commit = time.monotonic()
-    feed = stream.consume(ctx.inp, _next_offset(conn, ctx.inp), PREFETCH, IDLE_S)
+    feed = stream.consume(ctx.inp, ledger.next_offset(conn, CONSUMER, ctx.inp), PREFETCH, IDLE_S)
     try:
         for d in feed:
             if d is not None:
@@ -263,20 +236,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     except RegistryUnavailable as e:
         print(f"translate: registry: {e}")
         return 3
-    with psycopg.connect(dsn, autocommit=True) as lock_conn:
-        if not lock(lock_conn, ctx.inp):
-            print(f"translate: {CONSUMER} on {ctx.inp} already holds the advisory lock")
-            return FENCED
-        delay = 1
+    lock_conn, delay = None, 1
+    try:
         while True:
             try:
+                lock_conn = ledger.lock(dsn, CONSUMER, ctx.inp, lock_conn)
+                if lock_conn is None:
+                    print(f"translate: {CONSUMER} on {ctx.inp} already holds the advisory lock")
+                    return FENCED
                 with psycopg.connect(dsn, autocommit=True) as conn:
                     stream = Stream(url)
                     try:
                         code = run(ctx, stream, conn)
                     finally:
                         stream.close()
-            except (RegistryUnavailable, BrokerUnavailable, psycopg.OperationalError) as e:
+            except (
+                RegistryUnavailable,
+                BrokerUnavailable,
+                PublishNotConfirmed,
+                psycopg.OperationalError,
+            ) as e:
                 print(f"translate: transient {type(e).__name__}: {e}; retry in {delay} s")
                 time.sleep(delay)
                 delay = min(delay * 2, 60)
@@ -284,3 +263,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             if code == FENCED:
                 print(f"translate: fenced on {ctx.inp}")
             return code
+    finally:
+        if lock_conn is not None:
+            lock_conn.close()

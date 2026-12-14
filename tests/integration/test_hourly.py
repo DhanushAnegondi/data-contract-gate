@@ -12,7 +12,7 @@ from psycopg import sql
 from tests.fakes import FakeStream
 from tests.spark.dataset import CACHE, F1, F2, F3, F4, H1, H2, H3, READER, SALT, publish, rec
 
-from wikistream import hourly, lander, landing
+from wikistream import hourly, lander, landing, ledger
 from wikistream.rmq import Delivery
 
 pytestmark = pytest.mark.integration
@@ -205,10 +205,11 @@ def test_a_stale_writer_is_fenced_and_leaves_no_manifest_rows(env, monkeypatch, 
 
 
 def test_advisory_lock_is_per_consumer_and_stream(env, monkeypatch, tmp_path):
-    with psycopg.connect(env.dsn, autocommit=True) as other:
-        assert lander.lock(other, "rc.clean")
-        assert not lander.lock(env.conn, "rc.clean")
-        assert lander.lock(env.conn, "rc.v2.clean")
+    with (
+        ledger.lock(env.dsn, "lander", "rc.clean"),
+        ledger.lock(env.dsn, "lander", "rc.v2.clean"),
+    ):
+        assert ledger.lock(env.dsn, "lander", "rc.clean") is None
         for k, v in {
             "DCG_EDITOR_SALT": SALT,
             "RABBITMQ_URL": "amqp://nobody@127.0.0.1:1/%2F",

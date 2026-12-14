@@ -24,7 +24,7 @@ from tests.integration.test_validator_flow import (
     validate,
 )
 
-from wikistream import producer, reconcile, replay, validator, wire
+from wikistream import lander, ledger, producer, reconcile, replay, validator, wire
 from wikistream.rmq import BrokerUnavailable, PublishNotConfirmed, Stream
 
 pytestmark = pytest.mark.integration
@@ -103,54 +103,88 @@ def test_validator_main_retries_publish_not_confirmed_as_transient(env, monkeypa
     assert len(calls) == 2
 
 
-def test_two_writers_with_overlapping_ranges_commit_only_the_first(env):
-    ctx = validator.context(env.dir)
-    first = validator.Pending(first=0, last=5, n_in=6, n_out=6)
-    stale = validator.Pending(first=3, last=8, n_in=6, n_out=6)
+def fence_race(dsn, commit, first, stale):
     out = {}
     with (
-        psycopg.connect(env.dsn, autocommit=True) as a,
-        psycopg.connect(env.dsn, autocommit=True) as b,
+        psycopg.connect(dsn, autocommit=True) as a,
+        psycopg.connect(dsn, autocommit=True) as b,
     ):
         with a.transaction():
-            assert validator._commit(a, ctx, first, None) is True
-            t = threading.Thread(
-                target=lambda: out.update(b=validator._commit(b, ctx, stale, None))
-            )
+            assert commit(a, *first) is True
+            t = threading.Thread(target=lambda: out.update(b=commit(b, *stale)))
             t.start()
             t.join(1.0)
         t.join(5)
-    assert out == {"b": False}
+    return out
+
+
+def test_two_writers_with_overlapping_ranges_commit_only_the_first(env):
+    def commit(conn, first, last):
+        with conn.transaction():
+            return ledger.insert_commit(
+                conn, "validator", env.raw, first, last, n_in=6, n_out=6, n_dlq=0
+            )
+
+    assert fence_race(env.dsn, commit, (0, 5), (3, 8)) == {"b": False}
     assert scalar(env, "select count(*) from ops.stream_commit") == 1
 
 
-def test_the_session_lock_is_taken_again_after_its_connection_dies(env, monkeypatch):
+def test_two_landers_with_overlapping_ranges_commit_only_the_first(env, tmp_path):
+    ctx = lander.Context("rc.clean", None, None, tmp_path, b"x" * 16)
+
+    def commit(conn, first, last):
+        return lander.commit(
+            conn, ctx, lander.Flush(first, last, 6, 1, [], [{"editor_key": None}] * 6, 0)
+        )
+
+    assert fence_race(env.dsn, commit, (0, 5), (3, 8)) == {"b": False}
+    assert scalar(env, "select count(*) from ops.stream_commit") == 1
+
+
+def advisory_pids(dsn):
+    with psycopg.connect(ADMIN, autocommit=True) as c:
+        return [
+            r[0]
+            for r in c.execute(
+                "select l.pid from pg_locks l join pg_database d on d.oid = l.database"
+                " where l.locktype = 'advisory' and l.granted and d.datname = %s",
+                (dsn.rsplit("/", 1)[1],),
+            )
+        ]
+
+
+def locks_seen_across_a_postgres_restart(dsn, monkeypatch, service, argv):
     seen = []
 
-    def advisory_pids():
-        with psycopg.connect(ADMIN, autocommit=True) as c:
-            return [
-                r[0]
-                for r in c.execute(
-                    "select l.pid from pg_locks l join pg_database d on d.oid = l.database"
-                    " where l.locktype = 'advisory' and l.granted and d.datname = %s",
-                    (db_of(env),),
-                )
-            ]
-
     def run(ctx, stream, conn, stop_after=None):
-        held = advisory_pids()
+        held = advisory_pids(dsn)
         seen.append(len(held))
         if len(seen) == 1:
             with psycopg.connect(ADMIN, autocommit=True) as c:
                 c.execute("select pg_terminate_backend(%s)", (held[0],))
             raise psycopg.OperationalError("postgres restarted")
-        return validator.FENCED
+        return service.FENCED
 
-    monkeypatch.setattr(validator, "run", run)
-    no_sleep(monkeypatch)
-    assert validator.main(["--contract", str(env.dir)]) == validator.FENCED
+    monkeypatch.setattr(service, "run", run)
+    monkeypatch.setattr(service.time, "sleep", lambda s: None)
+    assert service.main(argv) == service.FENCED
+    return seen
+
+
+def test_the_validator_takes_its_session_lock_again_after_its_connection_dies(env, monkeypatch):
+    seen = locks_seen_across_a_postgres_restart(
+        env.dsn, monkeypatch, validator, ["--contract", str(env.dir)]
+    )
     assert seen == [1, 1]
+
+
+def test_the_lander_takes_its_session_lock_again_after_its_connection_dies(
+    env, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("DCG_EDITOR_SALT", "x" * 16)
+    monkeypatch.setenv("LANDER_STREAM", "rc.clean")
+    monkeypatch.setenv("LANDING_DIR", str(tmp_path))
+    assert locks_seen_across_a_postgres_restart(env.dsn, monkeypatch, lander, []) == [1, 1]
 
 
 def test_a_halt_pages_through_obskit_so_the_webhook_fires(env, monkeypatch):

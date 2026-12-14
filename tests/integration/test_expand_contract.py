@@ -11,10 +11,11 @@ import psycopg
 import pytest
 import yaml
 from psycopg import sql
+from tests.integration.test_failure_paths import fence_race, locks_seen_across_a_postgres_restart
 from tests.registry import drop_subjects
 
-from wikistream import producer, sunset, translate, wire
-from wikistream.rmq import Stream
+from wikistream import ledger, producer, sunset, translate, wire
+from wikistream.rmq import PublishNotConfirmed, Stream
 
 pytestmark = pytest.mark.integration
 
@@ -207,12 +208,42 @@ def test_fence_is_first_offset_above_the_max_so_sparse_offsets_commit(env):
         (12, 20, 7),
         (21, 21, 1),
     ]
-    with (
-        psycopg.connect(env.dsn, autocommit=True) as a,
-        psycopg.connect(env.dsn, autocommit=True) as b,
-    ):
-        assert translate.lock(a, env.clean)
-        assert not translate.lock(b, env.clean)
+    with ledger.lock(env.dsn, translate.CONSUMER, env.clean):
+        assert ledger.lock(env.dsn, translate.CONSUMER, env.clean) is None
+
+
+def test_two_translators_with_overlapping_windows_commit_only_the_first(env):
+    def commit(conn, first, last):
+        return translate.commit(conn, env.ctx, translate.Window(first, last, 6, []))
+
+    assert fence_race(env.dsn, commit, (0, 5), (3, 8)) == {"b": False}
+    assert rows(env, "select first_offset, last_offset from ops.stream_commit") == [(0, 5)]
+
+
+def translate_args(env):
+    return ["--from-contract", str(env.base / "v1"), "--to-contract", str(env.base / "v2")]
+
+
+def test_the_translator_takes_its_session_lock_again_after_its_connection_dies(env, monkeypatch):
+    seen = locks_seen_across_a_postgres_restart(
+        env.dsn, monkeypatch, translate, translate_args(env)
+    )
+    assert seen == [1, 1]
+
+
+def test_translator_main_retries_publish_not_confirmed_as_transient(env, monkeypatch):
+    calls = []
+
+    def run(ctx, stream, conn, stop_after=None):
+        calls.append(1)
+        if len(calls) == 1:
+            raise PublishNotConfirmed("nack")
+        return translate.FENCED
+
+    monkeypatch.setattr(translate, "run", run)
+    monkeypatch.setattr(translate.time, "sleep", lambda s: None)
+    assert translate.main(translate_args(env)) == translate.FENCED
+    assert len(calls) == 2
 
 
 def test_sunset_check_and_retire_follow_dates_heartbeats_and_migrated_to(env, capsys):

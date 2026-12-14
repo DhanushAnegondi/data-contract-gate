@@ -7,7 +7,7 @@ from pathlib import Path
 
 import psycopg
 
-from wikistream import landing, wire
+from wikistream import landing, ledger, wire
 from wikistream.rmq import BrokerUnavailable, Delivery, Stream
 from wikistream.schemas import RegistryUnavailable, SchemaCache, load_contract
 
@@ -64,39 +64,18 @@ def rows_of(batch: Sequence[Delivery], ctx: Context) -> list[dict]:
     return rows
 
 
-def lock(conn, stream: str) -> bool:
-    return conn.execute(
-        "select pg_try_advisory_lock(hashtext(%s), hashtext(%s))", (CONSUMER, stream)
-    ).fetchone()[0]
-
-
-def _next_offset(conn, stream: str) -> int:
-    return conn.execute(
-        "select coalesce(max(last_offset), -1) + 1 from ops.stream_commit"
-        " where consumer_id = %s and stream = %s",
-        (CONSUMER, stream),
-    ).fetchone()[0]
-
-
 def commit(conn, ctx: Context, flush: Flush) -> bool:
     with conn.transaction():
-        cur = conn.execute(
-            "insert into ops.stream_commit"
-            " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
-            " select %(c)s, %(s)s, %(first)s, %(last)s, %(n_in)s, %(n_out)s, 0"
-            " where %(first)s > (select coalesce(max(last_offset), -1)"
-            "   from ops.stream_commit where consumer_id = %(c)s and stream = %(s)s)"
-            " on conflict do nothing",
-            {
-                "c": CONSUMER,
-                "s": ctx.stream,
-                "first": flush.first,
-                "last": flush.last,
-                "n_in": flush.n_in,
-                "n_out": len(flush.rows),
-            },
-        )
-        if cur.rowcount == 0:
+        if not ledger.insert_commit(
+            conn,
+            CONSUMER,
+            ctx.stream,
+            flush.first,
+            flush.last,
+            n_in=flush.n_in,
+            n_out=len(flush.rows),
+            n_dlq=0,
+        ):
             return False
         conn.execute(MANIFEST_LOCK)
         conn.cursor().executemany(
@@ -126,12 +105,7 @@ def commit(conn, ctx: Context, flush: Flush) -> bool:
                 ("max_produced_at_ms", labels, flush.max_produced),
             ],
         )
-        conn.execute(
-            "insert into ops.consumer_version (consumer_id, contract, major, last_seen_at)"
-            " values (%s, %s, %s, now()) on conflict (consumer_id, contract, major)"
-            " do update set last_seen_at = excluded.last_seen_at",
-            (CONSUMER, CONTRACT, flush.major),
-        )
+        ledger.heartbeat(conn, CONSUMER, CONTRACT, flush.major)
     return True
 
 
@@ -146,7 +120,7 @@ def _flush(conn, ctx: Context, batch: list[Delivery]) -> bool:
 
 
 def run(ctx: Context, stream, conn, stop_after: int | None = None) -> int:
-    first = _next_offset(conn, ctx.stream)
+    first = ledger.next_offset(conn, CONSUMER, ctx.stream)
     if stop_after is not None and first > stop_after:
         return 0
     batch: list[Delivery] = []
@@ -193,13 +167,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"land: config: {type(e).__name__}: {e}")
         return 2
     ctx = Context(name, cache, reader, Path(root), salt)
-    with psycopg.connect(dsn, autocommit=True) as lock_conn:
-        if not lock(lock_conn, name):
-            print(f"land: {CONSUMER} on {name} already holds the advisory lock")
-            return FENCED
-        delay = 1
+    lock_conn, delay = None, 1
+    try:
         while True:
             try:
+                lock_conn = ledger.lock(dsn, CONSUMER, name, lock_conn)
+                if lock_conn is None:
+                    print(f"land: {CONSUMER} on {name} already holds the advisory lock")
+                    return FENCED
                 with psycopg.connect(dsn, autocommit=True) as conn:
                     stream = Stream(url)
                     try:
@@ -210,3 +185,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"land: transient {type(e).__name__}: {e}; retry in {delay} s")
                 time.sleep(delay)
                 delay = min(delay * 2, 60)
+    finally:
+        if lock_conn is not None:
+            lock_conn.close()
