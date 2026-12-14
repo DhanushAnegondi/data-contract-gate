@@ -16,7 +16,7 @@ import yaml
 
 from contractgate.buf import buf_breaking, buf_build
 from contractgate.git import blob, git, require_full_clone
-from contractgate.history import contracts_at, subject_history
+from contractgate.history import History, contracts_at, subject_history
 from contractgate.lint import ODCS_SCHEMA, consumers_file, custom, lint, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, registry_check
 from contractgate.report import (
@@ -129,7 +129,7 @@ def _gate(repo: Path, refs: tuple[str, str], registry: tuple[str, str], steps, t
         hit: list[dict] = []
         for contract_dir in [d for d in dirs if d in changed]:
             found, rows = _gate_contract(
-                repo, base, head, head_root / contract_dir, contract_dir, registry, steps
+                repo, base, head, head_root / contract_dir, registry, steps
             )
             findings += found
             hit += rows
@@ -242,7 +242,7 @@ def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -
     return [Finding("L12", str(contract_dir), None, None, None, "lint", None, None, message)]
 
 
-def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registry, steps):
+def _gate_contract(repo, base, head, head_dir: Path, registry, steps):
     contract = _load(head_dir / "contract.yaml")
     props = custom(contract)
     with _step(steps, "format"):
@@ -266,10 +266,7 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     if prior and fmt == "protobuf":
         with _step(steps, "BUF"):
             findings += buf_breaking(repo, history.dir_revisions, head_dir)
-    base_file = consumers_file(
-        yaml.safe_load(blob(repo, base, contract_dir / "contract.yaml") or "{}")
-    )
-    base_consumers = yaml.safe_load(blob(repo, base, contract_dir / base_file) or "{}") or {}
+    base_consumers = _base_consumers(repo, history)
     with _step(steps, "semantic"):
         seen: set[tuple] = set()
         for version in reversed(prior):
@@ -281,6 +278,15 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     with _step(steps, "affected"):
         rows = affected(findings, base_consumers, _load(head_dir / consumers_file(contract)))
     return findings, rows
+
+
+def _base_consumers(repo: Path, history: History) -> dict:
+    """Consumers of the subject's latest base snapshot, wherever its directory was then."""
+    if not history.versions:
+        return {}
+    latest = history.dir_revisions[-1]
+    name = consumers_file(history.versions[-1].contract)
+    return yaml.safe_load(blob(repo, latest.sha, latest.contract_dir / name) or "{}") or {}
 
 
 def _in_scope(finding: Finding, mode: str, latest: int) -> bool:

@@ -383,3 +383,15 @@ def test_removing_a_subject_needs_its_sunset_and_migrated_readers(
     code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
     assert code == expected
     assert checks(out) == ({"L15"} if expected else set())
+
+
+def test_moved_dir_keeps_its_base_readers_for_s06(repo, tmp_path):
+    f = {"name": "f", "type": "int", "default": 0}
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvc", [A_INT, f], readers=["a", "f"]))
+    head = moved(
+        repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mvc", [A_INT], readers=["a"])
+    )
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert checks(out) == {"S06"}
+    assert [r["id"] for r in read(out)["affected"]] == ["reader"]
