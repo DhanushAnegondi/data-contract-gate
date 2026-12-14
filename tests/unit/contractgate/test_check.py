@@ -1,0 +1,190 @@
+import json
+import subprocess
+import uuid
+
+import yaml
+from gate_helpers import commit_dir, git, mini_files, proto_files, v1_files
+
+from contractgate.check import main
+from contractgate.report import MARKER, STEPS
+
+REL = "contracts/wiki.recentchange/v1"
+
+
+def run(repo, base, head, tmp_path):
+    out = tmp_path / f"out-{uuid.uuid4().hex[:6]}"
+    argv = ["--repo", str(repo), "--base", base, "--head", head, "--out", str(out)]
+    code = main([*argv, "--subject-prefix", f"m12-{uuid.uuid4().hex[:8]}-"])
+    return code, out
+
+
+def read(out):
+    return json.loads((out / "gate-report.json").read_text())
+
+
+def pr(repo, rel, files):
+    git(repo, "checkout", "-q", "-b", f"pr-{uuid.uuid4().hex[:6]}")
+    return commit_dir(repo, rel, files, "pr")
+
+
+def edited_v1(edit_contract=None, edit_schema=None, edit_consumers=None):
+    files = v1_files()
+    for name, edit in (
+        ("contract.yaml", edit_contract),
+        ("consumers.yaml", edit_consumers),
+    ):
+        if edit:
+            doc = yaml.safe_load(files[name])
+            edit(doc)
+            files[name] = yaml.safe_dump(doc, sort_keys=False)
+    if edit_schema:
+        doc = json.loads(files["schema.avsc"])
+        edit_schema(doc)
+        files["schema.avsc"] = json.dumps(doc)
+    return files
+
+
+def test_description_edit_passes_and_writes_both_files(repo, tmp_path):
+    base = commit_dir(repo, REL, v1_files())
+    head = pr(repo, REL, edited_v1(lambda c: c["description"].update(purpose="reworded")))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 0
+    report = read(out)
+    assert (report["outcome"], report["exit"], report["findings"]) == ("pass", 0, [])
+    assert (report["base_sha"], report["head_sha"]) == (base, head)
+    assert [s["step"] for s in report["steps"]] == list(STEPS)
+    ran = {s["step"] for s in report["steps"] if s["ran"]}
+    assert {"REG", "RES", "semantic"} <= ran and "BUF" not in ran
+    assert (out / "gate-comment.md").read_text().startswith(MARKER)
+
+
+def test_removed_field_is_breaking_and_names_its_readers(repo, tmp_path):
+    base = commit_dir(repo, REL, v1_files())
+
+    def drop_contract(c):
+        props = c["schema"][0]["properties"]
+        props[:] = [p for p in props if p["name"] != "title"]
+
+    def drop_consumer_field(d):
+        for c in d["consumers"]:
+            c["fields"] = [f for f in c["fields"] if f != "title"]
+
+    def drop_schema(s):
+        s["fields"] = [f for f in s["fields"] if f["name"] != "title"]
+
+    head = pr(repo, REL, edited_v1(drop_contract, drop_schema, drop_consumer_field))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    report = read(out)
+    assert report["outcome"] == "breaking"
+    assert {f["check"] for f in report["findings"]} == {"REG", "RES", "S01", "S06"}
+    translator = next(r for r in report["affected"] if r["id"] == "translator-v2")
+    assert translator["fields_hit"] == ["title"]
+    assert "expand and contract" in (out / "gate-comment.md").read_text()
+
+
+def test_malformed_head_is_lint_exit_2(repo, tmp_path):
+    base = commit_dir(repo, REL, v1_files())
+    head = pr(repo, REL, edited_v1(lambda c: c.pop("kind")))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 2
+    report = read(out)
+    assert report["outcome"] == "lint"
+    assert "L02" in {f["check"] for f in report["findings"]}
+
+
+def test_changed_registry_subject_is_lint_exit_2(repo, tmp_path):
+    base = commit_dir(repo, REL, v1_files())
+
+    def edit(c):
+        next(p for p in c["customProperties"] if p["property"] == "registrySubject")["value"] = "x"
+
+    code, out = run(repo, base, pr(repo, REL, edited_v1(edit)), tmp_path)
+    assert code == 2
+    assert {f["check"] for f in read(out)["findings"]} == {"L11"}
+
+
+def drop_dashboard(d):
+    d["consumers"] = [c for c in d["consumers"] if c["id"] != "wiki-trends-dashboard"]
+
+
+def test_dropping_a_consumer_alone_passes(repo, tmp_path):
+    base = commit_dir(repo, REL, v1_files())
+    head = pr(repo, REL, edited_v1(edit_consumers=drop_dashboard))
+    assert run(repo, base, head, tmp_path)[0] == 0
+
+
+def test_dropping_a_consumer_with_another_change_is_lint(repo, tmp_path):
+    base = commit_dir(repo, REL, v1_files())
+    files = edited_v1(lambda c: c["description"].update(purpose="x"), edit_consumers=drop_dashboard)
+    code, out = run(repo, base, pr(repo, REL, files), tmp_path)
+    assert code == 2
+    assert {f["check"] for f in read(out)["findings"]} == {"L12"}
+
+
+def test_shallow_clone_exits_3(repo, tmp_path):
+    base = commit_dir(repo, REL, v1_files())
+    head = commit_dir(repo, REL, edited_v1(lambda c: c["description"].update(purpose="x")))
+    shallow = tmp_path / "shallow"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "2", f"file://{repo}", str(shallow)], check=True
+    )
+    code, out = run(shallow, base, head, tmp_path)
+    assert code == 3
+    assert read(out)["outcome"] == "infra"
+
+
+def test_new_contract_dir_is_a_bootstrap(repo, tmp_path):
+    (repo / "README").write_text("x")
+    git(repo, "add", "README")
+    git(repo, "commit", "-qm", "init")
+    base = git(repo, "rev-parse", "HEAD")
+    code, out = run(repo, base, pr(repo, REL, v1_files()), tmp_path)
+    assert code == 0
+    assert not {s["step"] for s in read(out)["steps"] if s["ran"]} & {"REG", "RES"}
+
+
+def test_three_version_trap_through_check(repo, tmp_path):
+    a = {"name": "a", "type": "int"}
+    commit_dir(repo, "contracts/m/v1", mini_files("m12-x", [a]))
+    base = commit_dir(
+        repo,
+        "contracts/m/v1",
+        mini_files("m12-x", [a, {"name": "b", "type": "string", "default": "x"}]),
+    )
+    head = pr(repo, "contracts/m/v1", mini_files("m12-x", [a, {"name": "b", "type": "string"}]))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert {f["check"] for f in read(out)["findings"]} == {"REG", "RES", "S04"}
+
+
+PROTO_AB = "  string a = 1;\n  int32 b = 2;\n"
+PROPS_AB = [("a", "string"), ("b", "int32")]
+
+
+def test_proto_delete_without_reserved_is_breaking(repo, tmp_path):
+    base = commit_dir(repo, "contracts/p/v1", proto_files(PROTO_AB, PROPS_AB, ["a"]))
+    head = pr(repo, "contracts/p/v1", proto_files("  string a = 1;\n", [("a", "string")], ["a"]))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    report = read(out)
+    assert {(f["check"], f["field"]) for f in report["findings"]} == {("BUF", "b")}
+    assert {s["step"] for s in report["steps"] if s["ran"]} >= {"BUF"}
+
+
+def test_proto_delete_with_reserved_passes(repo, tmp_path):
+    base = commit_dir(repo, "contracts/p/v1", proto_files(PROTO_AB, PROPS_AB, ["a"]))
+    body = '  reserved 2;\n  reserved "b";\n  string a = 1;\n'
+    head = pr(repo, "contracts/p/v1", proto_files(body, [("a", "string")], ["a"]))
+    assert run(repo, base, head, tmp_path)[0] == 0
+
+
+def test_deleting_a_contract_dir_is_lint(repo, tmp_path):
+    commit_dir(repo, "contracts/other/v1", mini_files("m12-keep", [{"name": "a", "type": "int"}]))
+    base = commit_dir(repo, REL, v1_files())
+    git(repo, "checkout", "-q", "-b", "pr-delete")
+    git(repo, "rm", "-rq", REL)
+    git(repo, "commit", "-qm", "delete")
+    code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
+    assert code == 2
+    assert {f["check"] for f in read(out)["findings"]} == {"L11"}
