@@ -300,9 +300,7 @@ def cli(tmp_path, monkeypatch, client, report=None, out=None, cache=None):
 
 
 @pytest.mark.parametrize("case", ["missing report", "bad report json", "out write"])
-def test_main_io_failures_raise_and_ci_continue_on_error_keeps_them_advisory(
-    tmp_path, monkeypatch, case
-):
+def test_main_raises_on_an_unreadable_report_or_an_unwritable_out(tmp_path, monkeypatch, case):
     blocker = tmp_path / "file"
     blocker.write_text("x")
     bad_json = tmp_path / "bad.json"
