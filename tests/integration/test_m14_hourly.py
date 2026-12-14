@@ -43,6 +43,7 @@ def env(tmp_path, monkeypatch):
         for migration in MIGRATIONS:
             c.execute(migration)
     monkeypatch.setenv("PG_DSN", dsn)
+    monkeypatch.setenv("LANDING_DIR", str(tmp_path / "land"))
     stream = FakeStream()
     ctx = lander.Context("rc.clean", CACHE, READER, tmp_path / "land", SALT.encode())
     with psycopg.connect(dsn, autocommit=True) as conn:
@@ -107,6 +108,22 @@ def test_hourly_counts_flip_final_and_restate_only_final_rows(env):
     assert value == env.conn.execute("select max(file_id) from ops.landing_file").fetchone()[0]
 
 
+def test_a_reader_with_another_landing_dir_finds_the_files_the_lander_wrote(env, monkeypatch):
+    land(env, F1)
+    paths = [p for (p,) in env.conn.execute("select path from ops.landing_file order by file_id")]
+    assert len(paths) == 1
+    assert not any(Path(p).is_absolute() for p in paths)
+    moved = env.root.parent / "mounted-elsewhere"
+    env.root.rename(moved)
+    monkeypatch.setenv("LANDING_DIR", str(moved))
+    assert all((moved / p).is_file() for p in paths)
+    assert hourly.main(["--once"]) == 0
+    assert [r[:8] for r in mart(env)] == [
+        ("dewiki", H1, 2, 1, 0, 1, 1, 0),
+        ("enwiki", H1, 3, 2, 1, 0, 2, 530),
+    ]
+
+
 def test_a_duplicate_flush_counts_once(env):
     land(env, F1)
     land(env, F1)
@@ -135,7 +152,7 @@ def test_crash_after_rename_before_manifest_insert_counts_once(env, monkeypatch)
 
     small = dataclasses.replace(env.ctx, flush_max=2)
     assert lander.run(small, env.stream, env.conn, stop_after=4) == 0
-    listed = {Path(p) for (p,) in env.conn.execute("select path from ops.landing_file")}
+    listed = {env.root / p for (p,) in env.conn.execute("select path from ops.landing_file")}
     assert len(listed) == 3
     assert orphans.isdisjoint(listed) and all(p.exists() for p in orphans)
     assert env.conn.execute(
@@ -286,7 +303,13 @@ def test_the_lander_flushes_before_its_own_prefetch_can_stall_it(env):
 
 def test_hourly_waits_for_an_in_flight_manifest_commit(env):
     file = landing.LandedFile(
-        Path("/x/p.parquet"), 10, 10, datetime(2026, 12, 14, 1, tzinfo=UTC), 1, H1 * 1000, H1 * 1000
+        env.root / "p.parquet",
+        10,
+        10,
+        datetime(2026, 12, 14, 1, tzinfo=UTC),
+        1,
+        H1 * 1000,
+        H1 * 1000,
     )
     flush = lander.Flush(10, 10, 1, 1, [file], [{"editor_key": None}], 0)
     seen = []

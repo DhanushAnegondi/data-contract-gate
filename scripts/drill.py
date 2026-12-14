@@ -23,6 +23,7 @@ from psycopg import sql
 from contractgate.check import main as check_main
 from contractgate.git import git
 from contractgate.register import main as register_main
+from contractgate.registry import drop_subject
 from wikistream import halt, producer, reconcile, replay, validator, wire
 from wikistream.rmq import Stream
 from wikistream.schemas import RegistryUnavailable, SchemaCache
@@ -166,6 +167,8 @@ def sandbox() -> Iterator[SimpleNamespace]:
             env_patch.stop()
         stream.close()
         try:
+            with httpx.Client(base_url=REGISTRY, timeout=30) as client:
+                drop_subject(client, f"drill-{tag}.v1")
             with contextlib.closing(pika.BlockingConnection(pika.URLParameters(AMQP))) as conn:
                 ch = conn.channel()
                 for name in names:

@@ -20,6 +20,7 @@ x-app: &app
     CONTRACTS_DIR: /app/contracts
     LANDING_DIR: /data/landing
     DCG_EDITOR_SALT: ${DCG_EDITOR_SALT:?set DCG_EDITOR_SALT in .env (see .env.example)}
+    WIKI_SSE_URL: ${WIKI_SSE_URL:-https://stream.wikimedia.org/v2/stream/recentchange}
     WIKI_UA: ${WIKI_UA:-data-contract-gate/0.1 (unset)}
     ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
   volumes:

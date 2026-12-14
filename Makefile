@@ -4,7 +4,11 @@ APP := $(COMPOSE) --profile app run --rm --no-deps validator python -m wikistrea
 
 up:
 	$(COMPOSE) up -d --wait
-	$(COMPOSE) --profile app run --build --rm --no-deps validator python -m wikistream streams
+	$(COMPOSE) --profile app build validator
+	$(COMPOSE) --profile app run --rm --no-deps validator python -m wikistream streams
+
+run:
+	$(COMPOSE) --profile app up -d --build producer validator lander hourly
 
 down:
 	$(COMPOSE) down
@@ -38,10 +42,13 @@ daily:
 	$(COMPOSE) --profile spark run --rm spark /work/spark/daily.py --day $(DAY) --files /data/landing/_daily/$(DAY).list --out $$OUT && \
 	$(APP) load-daily --day $(DAY) --input $$OUT --max-file-id $$N
 
+clean-dev-subjects:
+	REGISTRY_URL=http://localhost:8080/apis/ccompat/v7 uv run python -m scripts.clean_dev_subjects
+
 drill:
 	uv run python scripts/drill.py $(NAME)
 
 demo:
 	@echo "demo: not built"
 
-.PHONY: up down ps logs migrate check test-int register daily drill demo
+.PHONY: up run down ps logs migrate check test-int register clean-dev-subjects daily drill demo

@@ -3,6 +3,7 @@ import os
 import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import psycopg
 import pyarrow as pa
@@ -87,7 +88,7 @@ def _touched(conn, done: int, top: int, watermark: int) -> list[datetime]:
     return sorted({h for (h,) in new} | set(flipping))
 
 
-def run_once(conn, hours: Sequence[datetime] | None = None) -> int:
+def run_once(conn, root: Path, hours: Sequence[datetime] | None = None) -> int:
     top, watermark = manifest_state(conn)
     (done,) = conn.execute(
         "select coalesce(max(value), 0) from ops.job_watermark where job = 'hourly'"
@@ -96,7 +97,7 @@ def run_once(conn, hours: Sequence[datetime] | None = None) -> int:
     plan = []
     for hour in todo:
         paths = [
-            p
+            root / p
             for (p,) in conn.execute(
                 "select path from ops.landing_file where event_hour = %s and file_id <= %s"
                 " order by file_id",
@@ -138,10 +139,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.rebuild and not (args.from_hour and args.to_hour):
         parser.error("--rebuild needs --from-hour and --to-hour")
     hours = _hours(args.from_hour, args.to_hour) if args.rebuild else None
+    root = Path(os.environ["LANDING_DIR"])
     while True:
         try:
             with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
-                n = run_once(conn, hours)
+                n = run_once(conn, root, hours)
             print(f"hourly: rebuilt {n} hours")
         except psycopg.OperationalError as e:
             print(f"hourly: transient {type(e).__name__}: {e}")
