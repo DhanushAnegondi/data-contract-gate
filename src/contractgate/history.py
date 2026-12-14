@@ -23,6 +23,7 @@ class DirRevision:
 class History:
     versions: list[PriorVersion]
     dir_revisions: list[DirRevision]
+    skipped: dict[Path, str]  # contract.yaml path -> first sha where it was not a mapping
 
 
 def subject_history(repo: Path, ref: str, subject: str) -> History:
@@ -31,7 +32,11 @@ def subject_history(repo: Path, ref: str, subject: str) -> History:
     versions: list[PriorVersion] = []
     revisions: list[DirRevision] = []
     trees: list[str] = []
+    skipped: dict[Path, str] = {}
     for sha, contract_dir, contract in _snapshots(repo, ref, subject):
+        if contract is None:
+            skipped.setdefault(contract_dir / "contract.yaml", sha)
+            continue
         schema_text = blob(repo, sha, contract_dir / custom(contract)["schemaFile"])
         if schema_text is None:
             continue
@@ -43,19 +48,27 @@ def subject_history(repo: Path, ref: str, subject: str) -> History:
         if not trees or trees[-1] != tree:
             trees.append(tree)
             revisions.append(DirRevision(len(versions), sha, contract_dir))
-    return History(versions, revisions)
+    return History(versions, revisions, skipped)
 
 
-def contracts_at(repo: Path, sha: str) -> Iterator[tuple[Path, dict]]:
-    """Every contract dir in the tree of `sha` with its parsed contract.yaml."""
+def contracts_at(repo: Path, sha: str) -> Iterator[tuple[Path, dict | None]]:
+    """Every contract dir in the tree of `sha` with its contract.yaml, None if not a mapping."""
     listing = git(repo, "ls-tree", "-r", "-z", "--name-only", sha, "--", "contracts/")
     for name in sorted(n for n in listing.split("\0") if CONTRACT_FILE.fullmatch(n)):
-        yield Path(name).parent, yaml.safe_load(blob(repo, sha, Path(name)) or "{}")
+        yield Path(name).parent, _mapping(blob(repo, sha, Path(name)) or "")
 
 
-def _snapshots(repo: Path, ref: str, subject: str) -> Iterator[tuple[str, Path, dict]]:
+def _mapping(text: str) -> dict | None:
+    try:
+        doc = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def _snapshots(repo: Path, ref: str, subject: str) -> Iterator[tuple[str, Path, dict | None]]:
     log = git(repo, "log", "--first-parent", "--reverse", "--format=%H", ref, "--", "contracts/")
     for sha in log.split():
         for contract_dir, contract in contracts_at(repo, sha):
-            if custom(contract).get("registrySubject") == subject:
+            if contract is None or custom(contract).get("registrySubject") == subject:
                 yield sha, contract_dir, contract

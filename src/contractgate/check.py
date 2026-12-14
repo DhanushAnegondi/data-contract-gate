@@ -131,7 +131,7 @@ def _gate(repo: Path, refs: tuple[str, str], registry: tuple[str, str], steps, t
             found, rows = _gate_contract(
                 repo, base, head, head_root / contract_dir, registry, steps
             )
-            findings += found
+            findings += [f for f in found if f.failure_class != "info" or f not in findings]
             hit += rows
         return findings, hit
 
@@ -198,7 +198,8 @@ def _removed_subjects(
             f"{d}: subject {subject} removed before its sunsetDate and consumer migration",
         )
         for d, contract in contracts_at(repo, base)
-        if (subject := custom(contract).get("registrySubject")) not in declared
+        if contract is not None
+        and (subject := custom(contract).get("registrySubject")) not in declared
         and not _retired(repo, base, d, contract, today)
     ]
 
@@ -277,7 +278,22 @@ def _gate_contract(repo, base, head, head_dir: Path, registry, steps):
     findings = [replace(f, contract=contract["id"]) for f in findings]
     with _step(steps, "affected"):
         rows = affected(findings, base_consumers, _load(head_dir / consumers_file(contract)))
-    return findings, rows
+    notes = [
+        Finding(
+            "INFO",
+            "",
+            None,
+            None,
+            None,
+            "info",
+            None,
+            None,
+            f"history skips {path} at {sha}: "
+            "it does not parse into a mapping, so it was never a version",
+        )
+        for path, sha in history.skipped.items()
+    ]
+    return findings + notes, rows
 
 
 def _base_consumers(repo: Path, history: History) -> dict:

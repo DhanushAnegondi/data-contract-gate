@@ -395,3 +395,18 @@ def test_moved_dir_keeps_its_base_readers_for_s06(repo, tmp_path):
     assert code == 1
     assert checks(out) == {"S06"}
     assert [r["id"] for r in read(out)["affected"]] == ["reader"]
+
+
+@pytest.mark.parametrize("broken", ["customProperties: [\n", "- not a mapping\n"])
+def test_unparsable_old_contract_is_skipped_with_an_info_note(repo, tmp_path, broken):
+    commit_dir(repo, "contracts/m/v1", mini_files("m12-ok", [A_INT]))
+    bad = commit_dir(repo, "contracts/x/v1", {"contract.yaml": broken})
+    base = commit_dir(repo, "contracts/x/v1", mini_files("m12-fixed", [A_INT]))
+    files = mini_files("m12-ok", [A_INT])
+    head = pr(repo, "contracts/m/v1", {**files, "schema.avsc": files["schema.avsc"] + "\n"})
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 0
+    notes = [(f["check"], f["class"]) for f in read(out)["findings"]]
+    assert notes == [("INFO", "info")]
+    message = read(out)["findings"][0]["message"]
+    assert bad in message and "contracts/x/v1/contract.yaml" in message
