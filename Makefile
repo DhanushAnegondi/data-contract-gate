@@ -4,6 +4,7 @@ APP := $(COMPOSE) --profile app run --rm --no-deps validator python -m wikistrea
 
 up:
 	$(COMPOSE) up -d --wait
+	$(COMPOSE) --profile app run --build --rm --no-deps validator python -m wikistream streams
 
 down:
 	$(COMPOSE) down

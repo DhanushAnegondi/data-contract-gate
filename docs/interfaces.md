@@ -38,6 +38,7 @@ Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>` (M1.4), 
 
 | Command | Arguments | Exit codes |
 |---|---|---|
+| `wikistream streams` | `[--prefix P]` (declares rc.raw, rc.clean, rc.dlq, rc.v2.clean with the retention of design section 3; `make up` runs it) | 0 declared or already equal; 3 a stream exists with other retention |
 | `wikistream produce` | none (env) | runs until stopped; 2 config |
 | `wikistream validate` | `--contract <dir>` | runs; 2 config; 4 fenced (advisory lock not granted, or the fenced commit inserted 0 rows) |
 | `wikistream replay` | `--contract <dir> --rule <id> [--fix <name>] [--limit N] [--dry-run] [--discard --note <text>]`; the rule id fixes the stage (P01 producer, R/D validator, T01 translator) | 0 done (prints published, still failing); 3 infra |

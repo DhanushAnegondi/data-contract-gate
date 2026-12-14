@@ -6,6 +6,7 @@ import pytest
 from wikistream import __main__ as cli
 
 INTERFACES_COMMANDS = {
+    "streams": "wikistream.streams:main",
     "produce": "wikistream.producer:main",
     "validate": "wikistream.validator:main",
     "replay": "wikistream.replay:main",
@@ -23,7 +24,7 @@ INTERFACES_COMMANDS = {
 }
 
 
-def test_table_is_the_fourteen_commands_of_interfaces_md():
+def test_table_is_the_fifteen_commands_of_interfaces_md():
     assert cli.TABLE == INTERFACES_COMMANDS
 
 

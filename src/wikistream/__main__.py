@@ -2,6 +2,7 @@ import importlib
 import sys
 
 TABLE = {
+    "streams": "wikistream.streams:main",
     "produce": "wikistream.producer:main",
     "validate": "wikistream.validator:main",
     "replay": "wikistream.replay:main",
