@@ -182,8 +182,8 @@ schema:
             description: Null passes; checked only when present.
       - name: server_name
         logicalType: string
-        physicalType: string
-        required: true
+        physicalType: '["null","string"]'
+        required: false
         description: Host of the wiki, for example en.wikipedia.org.
 slaProperties:
   - id: freshness
