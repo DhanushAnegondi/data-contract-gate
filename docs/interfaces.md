@@ -286,7 +286,8 @@ contract dir present at `ref` with no history; a dir absent at `ref` returns `[]
 
 dqkit check files: `<id>.error.sql` / `<id>.warn.sql` return violating rows (zero rows = pass); `<id>.error.py` /
 `<id>.warn.py` define `check(conn) -> list[dict]`. Project checks: `hourly_vs_daily.error.sql`,
-`daily_stale.warn.sql`, `commit_gaps.error.sql`, `dlq_untriaged_age.warn.sql`.
+`daily_stale.warn.sql`, `commit_overlaps.error.sql`, `dlq_untriaged_age.warn.sql`, `hourly_sanity.error.sql`,
+`hour_not_final.warn.sql`, `landing_files_exist.error.py`.
 
 ## 6. File formats
 

@@ -148,3 +148,8 @@ def test_main_exits_2_when_dq_result_cannot_be_written(schema, pg, tmp_path, mon
     pg.execute("drop table dq_result")
     make_dir(tmp_path, {"ok.error.sql": FILES["ok.error.sql"]})
     assert main(["run", "--checks-dir", str(tmp_path)]) == 2
+
+
+def test_main_exits_2_when_the_checks_dir_is_missing(tmp_path, capsys):
+    assert main(["run", "--checks-dir", str(tmp_path / "absent")]) == 2
+    assert "absent" in capsys.readouterr().out

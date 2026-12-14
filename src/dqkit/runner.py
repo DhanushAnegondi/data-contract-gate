@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--checks-dir or DQ_CHECKS_DIR is required")
     try:
         checks = [c for c in discover(Path(args.checks_dir)) if args.only in (None, c.id)]
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"dqkit: {exc}")
         return 2
     if not checks:
