@@ -284,7 +284,7 @@ class Finding:
     field: str | None
     direction: Literal["backward", "forward", "both"] | None
     baseline_version: int | None
-    failure_class: Literal["breaking", "lint", "infra"]
+    failure_class: Literal["breaking", "lint", "infra", "info"]
     old: str | None
     new: str | None
     message: str
@@ -341,14 +341,24 @@ length_old int64 null, length_new int64 null, produced_at_ms int64`.
   "base_sha": "40-hex", "head_sha": "40-hex",
   "started_at": "ISO-8601 UTC", "duration_ms": 0,
   "steps": [{"step": "format | lint | history | REG | RES | BUF | semantic | affected", "ran": true, "duration_ms": 0}],
-  "findings": [{"check": "REG | RES | BUF | S01..S07 | L<nn>", "contract": "wiki-recentchange", "field": "bot or null",
-                "direction": "backward | forward | both | null", "baseline_version": 1, "class": "breaking | lint | infra",
+  "findings": [{"check": "REG | RES | BUF | S01..S07 | L<nn> | INFRA | INFO", "contract": "wiki-recentchange", "field": "bot or null",
+                "direction": "backward | forward | both | null", "baseline_version": 1, "class": "breaking | lint | infra | info",
                 "old": "text or null", "new": "text or null", "message": "text"}],
   "affected": [{"id": "lander", "owner": "wiki-ingest", "contact": "wiki-ingest-oncall", "fields_hit": ["bot"],
                 "reason": "field | whole_record | no_field"}]
 }
 ```
-`outcome` and `exit` agree (pass 0, breaking 1, lint 2, infra 3). `class` is `Finding.failure_class`. Sidecar:
+`outcome` and `exit` agree (pass 0, breaking 1, lint 2, infra 3). `class` is `Finding.failure_class`; `info` never
+changes the exit code and names no consumer (today only `INFO`: an old `contract.yaml` the history scan skipped).
+
+Lint codes only `check` raises (they compare the whole tree or base with head):
+
+| Code | Meaning |
+|---|---|
+| L14 | Two contract directories at head declare the same registrySubject. |
+| L15 | A registrySubject declared at base is declared by no contract at head, and the base contract is not retired (its `sunsetDate` has not passed, or a consumer without `internal: true` lacks `migrated_to`). |
+
+Sidecar:
 `explain.md` (M1.7) beside it; the workflow (M2.2) posts `gate-comment.md` and `explain.md` in one PR comment.
 
 Catalog `case.yaml` (M1.2b): `id, format: avro|protobuf, label: breaking|safe, expect_check, why`.
