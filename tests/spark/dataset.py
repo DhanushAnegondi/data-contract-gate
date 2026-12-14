@@ -79,7 +79,7 @@ def run_spark(day, list_file, out):
     env = {**os.environ, "DCG_EDITOR_SALT": SALT}
     done = subprocess.run(
         ["docker", "compose", "--profile", "spark", "run", "--rm"]
-        + ["-v", "/etc/passwd:/etc/passwd:ro", "spark", "/work/spark/daily.py"]
+        + ["spark", "/work/spark/daily.py"]
         + ["--day", day, "--files", container_path(list_file), "--out", container_path(out)],
         cwd=ROOT,
         env=env,

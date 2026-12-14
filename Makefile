@@ -34,7 +34,7 @@ daily:
 	$(APP) daily-inputs --day $(DAY) --out /data/landing/_daily/$(DAY).list
 	N=$$(cat data/landing/_daily/$(DAY).list.max_file_id) && \
 	OUT=/data/landing/_daily/day=$(DAY)/file-$$N && \
-	$(COMPOSE) --profile spark run --rm -v /etc/passwd:/etc/passwd:ro spark /work/spark/daily.py --day $(DAY) --files /data/landing/_daily/$(DAY).list --out $$OUT && \
+	$(COMPOSE) --profile spark run --rm spark /work/spark/daily.py --day $(DAY) --files /data/landing/_daily/$(DAY).list --out $$OUT && \
 	$(APP) load-daily --day $(DAY) --input $$OUT --max-file-id $$N
 
 demo:

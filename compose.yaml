@@ -117,6 +117,7 @@ services:
     volumes:
       - ./spark:/work/spark:ro
       - ./data/landing:/data/landing
+      - /etc/passwd:/etc/passwd:ro
     entrypoint: ["/opt/spark/bin/spark-submit", "--driver-memory", "768m", "--conf", "spark.jars.ivy=/tmp/ivy"]
 
 volumes:
