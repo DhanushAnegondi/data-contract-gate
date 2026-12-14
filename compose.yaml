@@ -108,6 +108,8 @@ services:
   hourly:
     <<: *app
     command: ["python", "-m", "wikistream", "hourly"]
+    # peak RSS 243 MB on a 155k-row hour, 595 MB on 1.55M rows (10x; design peak 1.8M)
+    mem_limit: 768m
 
   spark:
     image: apache/spark:4.3.0

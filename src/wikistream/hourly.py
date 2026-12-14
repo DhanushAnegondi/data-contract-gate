@@ -7,12 +7,31 @@ from pathlib import Path
 
 import psycopg
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 MS_HOUR = 3_600_000
 FINAL_LAG_MS = 600_000
 LOOP_S = 60
-MEASURES = ("events", "edits", "new_pages", "bot_events", "distinct_editors", "bytes_delta")
+AGGREGATES = [
+    ("events", "sum"),
+    ("edits", "sum"),
+    ("new_pages", "sum"),
+    ("bot_events", "sum"),
+    ("distinct_editors", "count_distinct"),
+    ("bytes_delta", "sum"),
+]
+COLUMNS = [
+    "event_id",
+    "src_offset",
+    "produced_at_ms",
+    "wiki",
+    "type",
+    "bot",
+    "editor_key",
+    "length_old",
+    "length_new",
+]
 UPSERT = (
     "insert into mart.wiki_hourly as t (wiki, hour, events, edits, new_pages, bot_events,"
     " distinct_editors, bytes_delta, final)"
@@ -34,35 +53,33 @@ def is_final(hour_ms: int, watermark_ms: int) -> bool:
     return watermark_ms - FINAL_LAG_MS >= hour_ms + MS_HOUR
 
 
-def _order(row: dict) -> tuple[int, int]:
-    return row["src_offset"], row["produced_at_ms"]
-
-
 def hourly_rows(table: pa.Table) -> list[dict]:
-    kept: dict[str, dict] = {}
-    for row in table.to_pylist():
-        old = kept.get(row["event_id"])
-        if old is None or _order(row) < _order(old):
-            kept[row["event_id"]] = row
-    wikis: dict[str, dict] = {}
-    for row in kept.values():
-        agg = wikis.setdefault(
-            row["wiki"], {"wiki": row["wiki"], **dict.fromkeys(MEASURES, 0), "editors": set()}
-        )
-        agg["events"] += 1
-        agg["edits"] += row["type"] == "edit"
-        agg["new_pages"] += row["type"] == "new"
-        agg["bot_events"] += bool(row["bot"])
-        agg["bytes_delta"] += (row["length_new"] or 0) - (row["length_old"] or 0)
-        if row["editor_key"] is not None:
-            agg["editors"].add(row["editor_key"])
-    return [
+    order = pc.sort_indices(table, [("src_offset", "ascending"), ("produced_at_ms", "ascending")])
+    ranked = pa.table(
+        {"event_id": table["event_id"].take(order), "rank": pa.array(range(len(order)), pa.int64())}
+    )
+    first = ranked.group_by("event_id", use_threads=False).aggregate([("rank", "min")])
+    kept = table.take(order.take(first["rank_min"]))
+    counted = pa.table(
         {
-            **{k: v for k, v in agg.items() if k != "editors"},
-            "distinct_editors": len(agg["editors"]),
+            "wiki": kept["wiki"],
+            "events": pa.repeat(1, kept.num_rows),
+            "edits": _flag(pc.equal(kept["type"], "edit")),
+            "new_pages": _flag(pc.equal(kept["type"], "new")),
+            "bot_events": _flag(kept["bot"]),
+            "distinct_editors": kept["editor_key"],
+            "bytes_delta": pc.subtract(
+                pc.fill_null(kept["length_new"], 0), pc.fill_null(kept["length_old"], 0)
+            ),
         }
-        for _, agg in sorted(wikis.items())
-    ]
+    )
+    per_wiki = counted.group_by("wiki").aggregate(AGGREGATES)
+    names = {f"{measure}_{how}": measure for measure, how in AGGREGATES}
+    return per_wiki.rename_columns(names).sort_by("wiki").to_pylist()
+
+
+def _flag(mask) -> pa.ChunkedArray:
+    return pc.fill_null(mask, False).cast(pa.int64())
 
 
 def manifest_state(conn) -> tuple[int, int]:
@@ -106,7 +123,9 @@ def run_once(conn, root: Path, hours: Sequence[datetime] | None = None) -> int:
         ]
         if not paths:
             continue
-        rows = hourly_rows(pq.read_table(paths, partitioning=None))
+        rows = hourly_rows(
+            pa.concat_tables(pq.read_table(p, columns=COLUMNS, use_threads=False) for p in paths)
+        )
         plan.append((hour, is_final(_ms(hour), watermark), rows))
     with conn.transaction():
         for hour, final, rows in plan:
