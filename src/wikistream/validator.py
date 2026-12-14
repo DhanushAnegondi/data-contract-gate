@@ -10,8 +10,8 @@ from pathlib import Path
 import psycopg
 
 from obskit import Alert, alert, notify
+from wikistream import ledger, wire
 from wikistream import rules as rules_mod
-from wikistream import wire
 from wikistream.rmq import BrokerUnavailable, Delivery, PublishNotConfirmed, Stream
 from wikistream.rules import Rule
 from wikistream.schemas import RegistryUnavailable, SchemaCache, UnknownSchemaId, load_contract
@@ -136,20 +136,6 @@ def context(contract_dir: Path) -> Context:
     )
 
 
-def lock(conn, stream: str) -> bool:
-    return conn.execute(
-        "select pg_try_advisory_lock(hashtext(%s), hashtext(%s))", (CONSUMER, stream)
-    ).fetchone()[0]
-
-
-def _next_offset(conn, stream: str) -> int:
-    return conn.execute(
-        "select coalesce(max(last_offset), -1) + 1 from ops.stream_commit"
-        " where consumer_id = %s and stream = %s",
-        (CONSUMER, stream),
-    ).fetchone()[0]
-
-
 @dataclass
 class Pending:
     first: int = -1
@@ -162,31 +148,18 @@ class Pending:
 
 
 def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> bool:
-    page = None
     try:
         with conn.transaction():
-            conn.execute(
-                "select pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                (f"stream_commit:{CONSUMER}:{ctx.raw}",),
-            )
-            cur = conn.execute(
-                "insert into ops.stream_commit"
-                " (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq)"
-                " select %(c)s, %(s)s, %(first)s, %(last)s, %(n_in)s, %(n_out)s, %(n_dlq)s"
-                " where %(first)s > (select coalesce(max(last_offset), -1)"
-                "   from ops.stream_commit where consumer_id = %(c)s and stream = %(s)s)"
-                " on conflict do nothing",
-                {
-                    "c": CONSUMER,
-                    "s": ctx.raw,
-                    "first": p.first,
-                    "last": p.last,
-                    "n_in": p.n_in,
-                    "n_out": p.n_out,
-                    "n_dlq": len(p.dead),
-                },
-            )
-            if cur.rowcount == 0:
+            if not ledger.insert_commit(
+                conn,
+                CONSUMER,
+                ctx.raw,
+                p.first,
+                p.last,
+                n_in=p.n_in,
+                n_out=p.n_out,
+                n_dlq=len(p.dead),
+            ):
                 raise _Fenced
             conn.cursor().executemany(
                 "insert into ops.dlq_index (dlq_key, stage, input_stream, input_offset, src_offset,"
@@ -214,25 +187,29 @@ def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> boo
                     ("max_produced_at_ms", labels, p.max_produced),
                 ],
             )
-            conn.execute(
-                "insert into ops.consumer_version (consumer_id, contract, major, last_seen_at)"
-                " values (%s, %s, 1, now()) on conflict (consumer_id, contract, major)"
-                " do update set last_seen_at = excluded.last_seen_at",
-                (CONSUMER, ctx.contract),
-            )
+            ledger.heartbeat(conn, CONSUMER, ctx.contract, 1)
             if halt is not None:
-                page = _open_halt(conn, ctx, p.last, *halt)
+                _open_halt(conn, ctx, p.last, *halt)
     except _Fenced:
         return False
-    if page is not None and (url := os.environ.get("ALERT_WEBHOOK_URL")):
-        notify(url, page)
     return True
 
 
 class _Fenced(Exception): ...
 
 
-def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: int) -> Alert | None:
+def _page(ctx: Context, halt_id: int, reason: str) -> Alert:
+    return Alert(
+        "maxViolationRate",
+        ctx.contract,
+        "page",
+        ctx.owner,
+        reason,
+        f"halt:{ctx.contract}:{halt_id}",
+    )
+
+
+def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: int) -> None:
     reason = f"breaker: {window_dlq} of {window_in} dead-lettered in {WINDOW_S} s"
     row = conn.execute(
         "insert into ops.halt (contract, opened_at, reason, window_in, window_dlq, at_offset)"
@@ -240,24 +217,15 @@ def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: i
         " on conflict (contract) where closed_at is null do nothing returning halt_id",
         (ctx.contract, reason, window_in, window_dlq, at_offset),
     ).fetchone()
-    if row is None:
-        return None
-    page = Alert(
-        "maxViolationRate",
-        ctx.contract,
-        "page",
-        ctx.owner,
-        reason,
-        f"halt:{ctx.contract}:{row[0]}",
-    )
-    return page if alert(conn, page) else None
+    if row is not None:
+        alert(conn, _page(ctx, row[0], reason))
 
 
-def _halted(conn, contract: str) -> bool:
+def _halted(conn, contract: str) -> tuple[int, str] | None:
     return conn.execute(
-        "select exists (select 1 from ops.halt where contract = %s and closed_at is null)",
+        "select halt_id, reason from ops.halt where contract = %s and closed_at is null",
         (contract,),
-    ).fetchone()[0]
+    ).fetchone()
 
 
 def _suppress_until(conn, contract: str) -> int:
@@ -311,7 +279,7 @@ def run(ctx: Context, stream: Stream, conn, stop_after: int | None = None) -> in
     pending = Pending()
     batch: list[Delivery] = []
     batch_at = last_commit = time.monotonic()
-    feed = stream.consume(ctx.raw, _next_offset(conn, ctx.raw), PREFETCH, IDLE_S)
+    feed = stream.consume(ctx.raw, ledger.next_offset(conn, CONSUMER, ctx.raw), PREFETCH, IDLE_S)
     try:
         for d in feed:
             if d is not None:
@@ -369,12 +337,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         while True:
             try:
-                if lock_conn is None or lock_conn.closed:
-                    lock_conn = psycopg.connect(dsn, autocommit=True)
-                    if not lock(lock_conn, ctx.raw):
-                        print(f"validate: {CONSUMER} on {ctx.raw} already holds the advisory lock")
-                        return FENCED
-                lock_conn.execute("select 1")
+                lock_conn = ledger.lock(dsn, CONSUMER, ctx.raw, lock_conn)
+                if lock_conn is None:
+                    print(f"validate: {CONSUMER} on {ctx.raw} already holds the advisory lock")
+                    return FENCED
                 with psycopg.connect(dsn, autocommit=True) as conn:
                     stream = Stream(url)
                     try:
@@ -385,6 +351,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         code = run(ctx, stream, conn)
                     finally:
                         stream.close()
+                    hook = os.environ.get("ALERT_WEBHOOK_URL")
+                    if code == HALTED and hook and (halt := _halted(conn, ctx.contract)):
+                        notify(hook, _page(ctx, *halt))
             except (
                 RegistryUnavailable,
                 BrokerUnavailable,

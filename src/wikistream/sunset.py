@@ -1,12 +1,13 @@
 import argparse
 import os
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 import psycopg
 import yaml
 
+from obskit import Alert, alert
+from wikistream import ledger
 from wikistream.schemas import load_contract, v1_dir
 
 WARN_DAYS = 7
@@ -14,24 +15,16 @@ STAGES = ("validator",)
 HEARTBEAT_HOURS = 24
 
 
-@dataclass(frozen=True, slots=True)
-class Notice:
-    severity: str
-    subject: str
-    owner: str
-    message: str
-    dedup_key: str
-
-
 def sunset_notices(
     contract: str, oncall: str, sunset: date, today: date, consumers: list[dict], seen: set[str]
-) -> list[Notice]:
+) -> list[Alert]:
     days = (sunset - today).days
     declared = {c["id"] for c in consumers}
     strangers = [
-        Notice(
-            "warn",
+        Alert(
+            "sunsetDate",
             f"{contract}:{id}",
+            "warn",
             oncall,
             f"{id} read v1 in the last {HEARTBEAT_HOURS} h and is not in consumers.yaml",
             f"sunset:{contract}:{id}:{today}:undeclared",
@@ -43,9 +36,10 @@ def sunset_notices(
     severity = "warn" if days >= 1 else "page"
     when = f"in {days} days" if days >= 1 else f"since {sunset}"
     return strangers + [
-        Notice(
-            severity,
+        Alert(
+            "sunsetDate",
             f"{contract}:{c['id']}",
+            severity,
             owner,
             f"{c['id']} read v1 in the last {HEARTBEAT_HOURS} h; v1 sunset {when} ({sunset})",
             f"sunset:{contract}:{c['id']}:{today}:{owner}",
@@ -74,14 +68,6 @@ def load_v1(contract_id: str) -> tuple[str, date, list[dict]]:
     return team["oncall"], date.fromisoformat(str(props["sunsetDate"])), consumers
 
 
-def _notify(conn, notices: Sequence[Notice], check_id: str) -> None:
-    conn.cursor().executemany(
-        "insert into ops.alert (at, source, check_id, severity, subject, owner, message, dedup_key)"
-        " values (now(), 'sunset', %s, %s, %s, %s, %s, %s) on conflict (dedup_key) do nothing",
-        [(check_id, n.severity, n.subject, n.owner, n.message, n.dedup_key) for n in notices],
-    )
-
-
 def _today(text: str | None) -> date:
     return date.fromisoformat(text) if text else datetime.now(UTC).date()
 
@@ -93,12 +79,7 @@ def seen_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--major", required=True, type=int)
     args = parser.parse_args(argv)
     with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
-        conn.execute(
-            "insert into ops.consumer_version (consumer_id, contract, major, last_seen_at)"
-            " values (%s, %s, %s, now()) on conflict (consumer_id, contract, major)"
-            " do update set last_seen_at = excluded.last_seen_at",
-            (args.id, args.contract, args.major),
-        )
+        ledger.heartbeat(conn, args.id, args.contract, args.major)
     return 0
 
 
@@ -124,7 +105,8 @@ def check_main(argv: Sequence[str] | None = None) -> int:
             )
         }
         notices = sunset_notices(args.contract, oncall, sunset, today, consumers, seen)
-        _notify(conn, notices, "sunsetDate")
+        for notice in notices:
+            alert(conn, notice, os.environ.get("ALERT_WEBHOOK_URL"))
     print(f"sunset-check: {len(notices)} notices, sunset {sunset}, today {today}")
     return 0
 
@@ -148,15 +130,9 @@ def retire_main(argv: Sequence[str] | None = None) -> int:
     message = (
         f"v{args.major} of {args.contract} retired for external readers; set status: retired by PR"
     )
+    key = f"retire:{args.contract}:v{args.major}"
+    retired = Alert("retire", args.contract, "info", oncall, message, key)
     with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
-        _notify(
-            conn,
-            [
-                Notice(
-                    "info", args.contract, oncall, message, f"retire:{args.contract}:v{args.major}"
-                )
-            ],
-            "retire",
-        )
+        alert(conn, retired, os.environ.get("ALERT_WEBHOOK_URL"))
     print(f"retire: {message}")
     return 0

@@ -26,34 +26,50 @@ def next_delivery(it, ticks=200):
     raise AssertionError("no delivery")
 
 
+def offsets(s, name):
+    return [d.offset for d in s.read_range(name, 0, s.tail_offset(name))]
+
+
+def bodies(deliveries):
+    return [d.body for d in deliveries]
+
+
 def test_tail_offset_is_zero_on_an_empty_stream_then_the_next_offset(stream):
     s, name = stream
     assert s.tail_offset(name) == 0
     s.publish_batch(name, msgs(3))
-    assert s.tail_offset(name) == 3
+    it = s.consume(name, 0, prefetch=10, idle_s=0.05)
+    first = [next_delivery(it) for _ in range(3)]
+    assert s.tail_offset(name) == first[-1].offset + 1
     s.publish_batch(name, msgs(2, 3))
-    assert s.tail_offset(name) == 5
+    more = [next_delivery(it) for _ in range(2)]
+    it.close()
+    assert bodies(first + more) == [b"m0", b"m1", b"m2", b"m3", b"m4"]
+    assert s.tail_offset(name) == more[-1].offset + 1
 
 
 def test_read_range_is_half_open_ordered_and_returns_at_the_tail(stream):
     s, name = stream
     s.publish_batch(name, msgs(5))
-    got = [(d.offset, d.body, d.headers) for d in s.read_range(name, 1, 3)]
-    assert got == [(1, b"m1", {"event_id": "e1"}), (2, b"m2", {"event_id": "e2"})]
-    assert [d.offset for d in s.read_range(name, 3, 1000)] == [3, 4]
-    assert list(s.read_range(name, 5, 1000)) == []
-    assert list(s.read_range(name, 4, 4)) == []
+    o = offsets(s, name)
+    assert len(o) == 5 and o == sorted(set(o))
+    got = [(d.body, d.headers) for d in s.read_range(name, o[1], o[3])]
+    assert got == [(b"m1", {"event_id": "e1"}), (b"m2", {"event_id": "e2"})]
+    assert bodies(s.read_range(name, o[2] + 1, 1000)) == [b"m3", b"m4"]
+    assert list(s.read_range(name, o[4] + 1, 1000)) == []
+    assert list(s.read_range(name, o[4], o[4])) == []
 
 
 def test_consume_starts_at_offset_then_ticks_idle_then_sees_new_records(stream):
     s, name = stream
     s.publish_batch(name, msgs(4))
-    it = s.consume(name, 2, prefetch=10, idle_s=0.05)
-    assert [next_delivery(it).offset, next_delivery(it).offset] == [2, 3]
+    o = offsets(s, name)
+    it = s.consume(name, o[2] + 1, prefetch=10, idle_s=0.05)
+    assert next_delivery(it).body == b"m3"
     assert next(it) is None
     s.publish_batch(name, msgs(1, 4))
     d = next_delivery(it)
-    assert (d.offset, d.body) == (4, b"m4")
+    assert (d.offset > o[3], d.body) == (True, b"m4")
     s.ack(d.tag)
     it.close()
 

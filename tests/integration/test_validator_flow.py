@@ -15,7 +15,7 @@ import yaml
 from psycopg import sql
 from tests.registry import drop_subjects
 
-from wikistream import halt, producer, reconcile, replay, validator, wire
+from wikistream import halt, ledger, producer, reconcile, replay, validator, wire
 from wikistream.rmq import Stream
 
 pytestmark = pytest.mark.integration
@@ -168,11 +168,10 @@ def test_crash_after_confirms_before_commit_repeats_the_window_and_reconciles(en
 
 def test_second_validator_exits_4_on_the_lock_and_a_stale_one_on_the_fence(env, monkeypatch):
     produce(env, slice_lines())
-    with psycopg.connect(env.dsn, autocommit=True) as first:
-        assert validator.lock(first, env.raw) is True
+    with ledger.lock(env.dsn, "validator", env.raw):
         assert validator.main(["--contract", str(env.dir)]) == 4
     assert validate(env, 10) == 0
-    monkeypatch.setattr(validator, "_next_offset", lambda conn, stream: 5)
+    monkeypatch.setattr(ledger, "next_offset", lambda conn, consumer, stream: 5)
     assert validate(env, 10) == 4
     assert scalar(env, "select count(*) from ops.stream_commit") == 1
 

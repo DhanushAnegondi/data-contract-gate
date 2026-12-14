@@ -12,8 +12,7 @@ from psycopg import sql
 from tests.fakes import FakeStream
 from tests.spark.dataset import CACHE, F1, F2, F3, F4, H1, H2, H3, READER, SALT, publish, rec
 
-from wikistream import hourly, lander, landing
-from wikistream.rmq import Delivery
+from wikistream import hourly, lander, landing, ledger
 
 pytestmark = pytest.mark.integration
 
@@ -144,14 +143,14 @@ def test_crash_after_rename_before_manifest_insert_counts_once(env, monkeypatch)
     with monkeypatch.context() as m:
         m.setattr(lander, "commit", boom)
         with pytest.raises(Crash):
-            lander.run(env.ctx, env.stream, env.conn, stop_after=4)
+            lander.run(env.ctx, env.stream, env.conn, stop_after=5)
     orphans = set(env.root.rglob("*.parquet"))
     assert len(orphans) == 1
     assert env.conn.execute("select count(*) from ops.landing_file").fetchone()[0] == 0
     assert env.conn.execute("select count(*) from ops.stream_commit").fetchone()[0] == 0
 
     small = dataclasses.replace(env.ctx, flush_max=2)
-    assert lander.run(small, env.stream, env.conn, stop_after=4) == 0
+    assert lander.run(small, env.stream, env.conn, stop_after=5) == 0
     listed = {env.root / p for (p,) in env.conn.execute("select path from ops.landing_file")}
     assert len(listed) == 3
     assert orphans.isdisjoint(listed) and all(p.exists() for p in orphans)
@@ -183,7 +182,7 @@ def test_commit_writes_metrics_and_replay_rows_stay_out_of_max_produced(env):
     assert env.conn.execute(
         "select first_offset, last_offset, n_in, n_out, n_dlq from ops.stream_commit"
         " where consumer_id = 'lander' order by first_offset"
-    ).fetchall() == [(0, 4, 5, 5, 0), (5, 7, 3, 3, 0)]
+    ).fetchall() == [(0, 5, 5, 5, 0), (6, 9, 3, 3, 0)]
 
 
 @pytest.mark.parametrize(("first", "last"), [(1, 4), (-5, 0)])
@@ -205,10 +204,11 @@ def test_a_stale_writer_is_fenced_and_leaves_no_manifest_rows(env, monkeypatch, 
 
 
 def test_advisory_lock_is_per_consumer_and_stream(env, monkeypatch, tmp_path):
-    with psycopg.connect(env.dsn, autocommit=True) as other:
-        assert lander.lock(other, "rc.clean")
-        assert not lander.lock(env.conn, "rc.clean")
-        assert lander.lock(env.conn, "rc.v2.clean")
+    with (
+        ledger.lock(env.dsn, "lander", "rc.clean"),
+        ledger.lock(env.dsn, "lander", "rc.v2.clean"),
+    ):
+        assert ledger.lock(env.dsn, "lander", "rc.clean") is None
         for k, v in {
             "DCG_EDITOR_SALT": SALT,
             "RABBITMQ_URL": "amqp://nobody@127.0.0.1:1/%2F",
@@ -250,24 +250,13 @@ def test_one_skewed_event_cannot_close_an_hour_early(env):
     assert {r[8] for r in mart(env)} == {False}
 
 
-class SparseStream(FakeStream):
-    ids = [0, 1, 2, 4, 5, 7, 8, 9]
-
-    def consume(self, stream, offset, prefetch, idle_s):
-        for i, (body, headers) in enumerate(self.logs[stream]):
-            if self.ids[i] >= offset:
-                yield Delivery(self.ids[i], body, dict(headers), self.ids[i] + 1)
-        while True:
-            yield None
-
-
 class QosStream(FakeStream):
     acked_to = 0
 
     def consume(self, stream, offset, prefetch, idle_s):
-        sent, ticks = offset, 0
+        sent, ticks = 0, 0
         while True:
-            if sent < self.tail_offset(stream) and sent - self.acked_to < prefetch:
+            if sent < len(self.logs[stream]) and sent - self.acked_to < prefetch:
                 yield self._at(stream, sent)
                 sent += 1
             else:
@@ -281,23 +270,12 @@ class QosStream(FakeStream):
         self.acked_to = tag
 
 
-def test_sparse_stream_offsets_are_committed_as_delivered(env):
-    stream = SparseStream()
-    publish(stream, "rc.clean", F1)
-    assert lander.run(env.ctx, stream, env.conn, stop_after=5) == 0
-    publish(stream, "rc.clean", F2)
-    assert lander.run(env.ctx, stream, env.conn, stop_after=9) == 0
-    assert env.conn.execute(
-        "select first_offset, last_offset, n_in, n_out from ops.stream_commit order by first_offset"
-    ).fetchall() == [(0, 5, 5, 5), (7, 9, 3, 3)]
-
-
 def test_the_lander_flushes_before_its_own_prefetch_can_stall_it(env):
     stream = QosStream()
     items = [(rec(f"p{i}", "enwiki", "edit", "u", H1 + i % 3000), 1000 + i) for i in range(3000)]
     publish(stream, "rc.clean", items)
     big = dataclasses.replace(env.ctx, flush_max=3000)
-    assert lander.run(big, stream, env.conn, stop_after=2999) == 0
+    assert lander.run(big, stream, env.conn, stop_after=stream.tail_offset("rc.clean") - 1) == 0
     assert env.conn.execute("select sum(rows) from ops.landing_file").fetchone()[0] == 3000
 
 
