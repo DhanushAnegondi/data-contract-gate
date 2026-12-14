@@ -1,0 +1,10 @@
+contract: wiki-recentchange
+major: 2
+consumers:
+  - id: lander
+    owner: wiki-ingest
+    contact: wiki-ingest-oncall
+    reads: rc.v2.clean
+    fields: [event_id, wiki, type, namespace, title, editor, bot, minor, event_ts, length_old, length_new]
+    purpose: Hourly Parquet landing files after LANDER_STREAM=rc.v2.clean; the landing row shape does not change.
+    since: 2026-12-14
