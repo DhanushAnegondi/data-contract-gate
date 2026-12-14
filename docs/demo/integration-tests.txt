@@ -1,31 +1,29 @@
 # Integration tests, one file at a time, against the running compose stack
-# commit ab6231e, run 2026-12-14; test_stack_volumes.py not run (it restarts the stack)
-# for f in ...; do uv run pytest tests/integration/test_$f.py -q | tail -2; done
-== validator_flow
-7 passed, 8 warnings in 47.89s
-== expand_contract
-4 passed, 4 warnings in 6.53s
-== stream_seams
-7 passed, 1 skipped, 2 warnings in 8.37s
-== failure_paths
-27 passed, 27 warnings in 63.79s (0:01:03)
-== hourly
-...............                                                          [100%]
-15 passed in 4.37s
-== crash_recovery
-4 passed, 4 warnings in 21.70s
-== hourly_reruns
-...                                                                      [100%]
-3 passed in 1.47s
-== streams
-..                                                                       [100%]
-2 passed in 1.06s
-== daily
-...                                                                      [100%]
-3 passed in 25.00s
-== migrate
-....                                                                     [100%]
-4 passed in 5.42s
-== schema
-....................                                                     [100%]
-20 passed in 5.71s
+# commit 3d00e5d, run 2026-12-14; test_stack_volumes.py not run (it restarts the stack)
+# for f in tests/integration/test_*.py tests/spark; do uv run pytest $f -q | tail -1; done
+== tests/integration/test_validator_flow.py
+7 passed, 8 warnings in 39.18s
+== tests/integration/test_expand_contract.py
+8 passed, 8 warnings in 8.58s
+== tests/integration/test_stream_seams.py
+7 passed, 1 skipped, 2 warnings in 8.27s
+== tests/integration/test_failure_paths.py
+29 passed, 29 warnings in 62.02s (0:01:02)
+== tests/integration/test_hourly.py
+14 passed in 2.54s
+== tests/integration/test_hourly_lock.py
+1 passed in 1.40s
+== tests/integration/test_hourly_reruns.py
+3 passed in 0.73s
+== tests/integration/test_crash_recovery.py
+4 passed, 4 warnings in 18.08s
+== tests/integration/test_streams.py
+2 passed in 0.91s
+== tests/integration/test_daily.py
+3 passed in 14.14s
+== tests/integration/test_migrate.py
+4 passed in 4.42s
+== tests/integration/test_schema.py
+20 passed in 4.42s
+== tests/spark
+2 passed in 9.95s
