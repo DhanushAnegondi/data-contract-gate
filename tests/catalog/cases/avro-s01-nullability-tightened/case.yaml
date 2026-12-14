@@ -1,0 +1,5 @@
+id: avro-s01-nullability-tightened
+format: avro
+label: breaking
+expect_check: S01
+why: edit_comment ['null','string'] -> string. Nullability is part of the accepted domain (S01); REG also fires (null no longer readable by head).

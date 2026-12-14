@@ -1,0 +1,5 @@
+id: avro-res-fields-reordered
+format: avro
+label: safe
+expect_check: RES
+why: 'bot and minor swap positions. Avro 5.1: fields match by name, order may differ.'

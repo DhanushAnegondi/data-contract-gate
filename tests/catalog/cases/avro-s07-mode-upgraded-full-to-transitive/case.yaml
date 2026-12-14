@@ -1,0 +1,5 @@
+id: avro-s07-mode-upgraded-full-to-transitive
+format: avro
+label: safe
+expect_check: S07
+why: 'compatibility FULL -> FULL_TRANSITIVE: stricter, not a downgrade.'

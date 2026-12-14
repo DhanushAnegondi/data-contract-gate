@@ -1,0 +1,5 @@
+id: proto-s07-mode-downgrade
+format: protobuf
+label: breaking
+expect_check: S07
+why: compatibility FULL_TRANSITIVE -> BACKWARD (ADR 0001). Proto file unchanged.

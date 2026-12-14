@@ -1,0 +1,5 @@
+id: avro-s02-key-description-edit
+format: avro
+label: safe
+expect_check: S02
+why: event_id description reworded; primaryKey and position unchanged.

@@ -1,0 +1,5 @@
+id: avro-s01-range-narrowed
+format: avro
+label: breaking
+expect_check: S01
+why: R004 namespace between -2..32767 -> -2..1000. Schema unchanged, so only the semantic diff sees it.

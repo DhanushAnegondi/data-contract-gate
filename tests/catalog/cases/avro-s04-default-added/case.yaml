@@ -1,0 +1,5 @@
+id: avro-s04-default-added
+format: avro
+label: breaking
+expect_check: S04
+why: shard (no default) gains default 0. Compatible for REG (loosens readers) but S04 flags a default added to an existing field.

@@ -1,0 +1,5 @@
+id: avro-s07-mode-upgraded-backward-to-full
+format: avro
+label: safe
+expect_check: S07
+why: 'compatibility BACKWARD -> FULL: stricter.'

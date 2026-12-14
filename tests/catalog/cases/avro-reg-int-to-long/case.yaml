@@ -1,0 +1,5 @@
+id: avro-reg-int-to-long
+format: avro
+label: breaking
+expect_check: REG
+why: 'namespace int -> long. Avro 1.12 5.4 promotes int->long one way: a v1 reader (int) cannot read long data, so FULL fails; RES witness also fires.'

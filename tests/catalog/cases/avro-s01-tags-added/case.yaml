@@ -1,0 +1,5 @@
+id: avro-s01-tags-added
+format: avro
+label: safe
+expect_check: S01
+why: Top-level tags added; tags are on the safe list.

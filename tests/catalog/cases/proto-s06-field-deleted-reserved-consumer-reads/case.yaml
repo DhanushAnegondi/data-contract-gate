@@ -1,0 +1,5 @@
+id: proto-s06-field-deleted-reserved-consumer-reads
+format: protobuf
+label: breaking
+expect_check: S06
+why: minor = 8 deleted with number and name reserved, but lander and translator-v2 read it (S06). buf FILE also flags the delete, see LABELS.

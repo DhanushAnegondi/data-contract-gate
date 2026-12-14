@@ -1,0 +1,5 @@
+id: proto-s03-unit-changed
+format: protobuf
+label: breaking
+expect_check: S03
+why: timestamp unit s -> ms in the contract; field type unchanged (S03 unit).

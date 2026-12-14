@@ -1,0 +1,5 @@
+id: proto-s01-description-edit
+format: protobuf
+label: safe
+expect_check: S01
+why: A field description reworded; safe list.

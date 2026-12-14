@@ -1,0 +1,5 @@
+id: avro-reg-nullable-field-added
+format: avro
+label: safe
+expect_check: REG
+why: rev_id ['null','long'] default null added; the null default covers old writers.

@@ -1,0 +1,5 @@
+id: avro-s02-key-set-changed
+format: avro
+label: breaking
+expect_check: S02
+why: 'wiki becomes primaryKey position 2 next to event_id: the grain changes (S02 key fields, set or order). Schema unchanged.'

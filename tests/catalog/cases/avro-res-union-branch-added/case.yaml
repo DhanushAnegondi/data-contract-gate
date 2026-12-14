@@ -1,0 +1,5 @@
+id: avro-res-union-branch-added
+format: avro
+label: breaking
+expect_check: RES
+why: 'user union gains an int branch. Avro 5.7: a v1 reader union has no branch for int, so data written with it fails (forward break).'

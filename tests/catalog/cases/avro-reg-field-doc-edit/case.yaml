@@ -1,0 +1,5 @@
+id: avro-reg-field-doc-edit
+format: avro
+label: safe
+expect_check: REG
+why: doc text of title changed; docs are not part of resolution (Avro 5).

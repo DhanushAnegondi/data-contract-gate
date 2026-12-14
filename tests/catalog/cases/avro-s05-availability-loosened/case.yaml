@@ -1,0 +1,5 @@
+id: avro-s05-availability-loosened
+format: avro
+label: breaking
+expect_check: S05
+why: SLA timeOfAvailability H+75m -> H+120m, a later promise (S05, Neon 11).

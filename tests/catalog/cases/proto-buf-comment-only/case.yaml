@@ -1,0 +1,5 @@
+id: proto-buf-comment-only
+format: protobuf
+label: safe
+expect_check: BUF
+why: Comments added; the parsed descriptor is identical.

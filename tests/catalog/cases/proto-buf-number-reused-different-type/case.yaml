@@ -1,0 +1,5 @@
+id: proto-buf-number-reused-different-type
+format: protobuf
+label: breaking
+expect_check: BUF
+why: v1 edit_note string = 12; v2 deletes it and reserves 12; head reuses 12 as int32 edit_count and drops the reservation. head vs v1 changes type, head vs v2 drops a reservation.

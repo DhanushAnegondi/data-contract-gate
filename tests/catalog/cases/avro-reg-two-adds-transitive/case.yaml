@@ -1,0 +1,5 @@
+id: avro-reg-two-adds-transitive
+format: avro
+label: safe
+expect_check: REG
+why: 'Transitive twin of the trap: v2 adds edit_flags default 0, head adds revert_flag default false. head resolves with v1 and v2.'

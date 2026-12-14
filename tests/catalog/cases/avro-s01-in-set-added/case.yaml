@@ -1,0 +1,5 @@
+id: avro-s01-in-set-added
+format: avro
+label: breaking
+expect_check: S01
+why: 'R003 gains ''import''. Widening the domain is breaking in place under FULL_TRANSITIVE: v1 consumers never saw the value (S01, either direction).'

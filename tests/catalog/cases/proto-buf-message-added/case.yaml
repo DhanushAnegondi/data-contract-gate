@@ -1,0 +1,5 @@
+id: proto-buf-message-added
+format: protobuf
+label: safe
+expect_check: BUF
+why: A new message Editor is added to the file; nothing existing changes.

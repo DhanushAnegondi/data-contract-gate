@@ -1,0 +1,5 @@
+id: avro-s04-field-doc-edit-default-kept
+format: avro
+label: safe
+expect_check: S04
+why: user keeps default null; only its doc changes.

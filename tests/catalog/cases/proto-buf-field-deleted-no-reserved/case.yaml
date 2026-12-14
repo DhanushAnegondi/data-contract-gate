@@ -1,0 +1,5 @@
+id: proto-buf-field-deleted-no-reserved
+format: protobuf
+label: breaking
+expect_check: BUF
+why: 'edit_note = 12 deleted, number and name not reserved. buf FILE: field delete (A7.4); the number can be reused.'

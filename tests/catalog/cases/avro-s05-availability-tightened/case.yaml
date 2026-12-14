@@ -1,0 +1,5 @@
+id: avro-s05-availability-tightened
+format: avro
+label: safe
+expect_check: S05
+why: 'SLA timeOfAvailability H+75m -> H+60m: earlier availability.'

@@ -1,0 +1,5 @@
+id: avro-s03-new-field-with-unit
+format: avro
+label: safe
+expect_check: S03
+why: length_delta ['null','long'] default null with unit byte is new; no existing unit or logicalType changes.

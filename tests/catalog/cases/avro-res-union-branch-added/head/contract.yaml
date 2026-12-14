@@ -1,0 +1,275 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: wiki-recentchange
+name: wiki.recentchange
+version: 1.2.0
+status: active
+domain: wiki
+description:
+  purpose: Validated Wikimedia recentchange events, one row per change event, for hourly and daily per-wiki aggregates.
+  usage: Read stream rc.clean (Avro, Confluent wire format, subject wiki.recentchange.v1). Postgres never holds these rows.
+  limitations: The source publishes no event rate. user is an IP address for logged-out editors. The source sends no deletes.
+team:
+  name: wiki-ingest
+  description: Owns the producer, the validator and this contract. Pages for rule breaches go to this team.
+  members:
+  - username: wiki-ingest-oncall
+    role: owner
+  customProperties:
+  - property: oncall
+    value: wiki-ingest-oncall
+  - property: alertSink
+    value: ops.alert
+schema:
+- name: recentchange
+  physicalName: rc.clean
+  logicalType: object
+  physicalType: avro-record
+  dataGranularityDescription: One row per recentchange event. Key event_id (meta.id). Event time is timestamp (UTC seconds).
+  properties:
+  - name: event_id
+    logicalType: string
+    physicalType: string
+    required: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    unique: true
+    description: meta.id
+    quality:
+    - id: R001
+      name: event_id_not_empty
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: min_length
+        value: 1
+      dimension: completeness
+      severity: error
+  - name: wiki
+    logicalType: string
+    physicalType: string
+    required: true
+    quality:
+    - id: R002
+      name: wiki_id_format
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: regex
+        value: ^[a-z0-9_]{2,64}$
+      dimension: conformity
+      severity: error
+  - name: type
+    logicalType: string
+    physicalType: string
+    required: true
+    quality:
+    - id: R003
+      name: type_in_set
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: in_set
+        value:
+        - edit
+        - new
+        - log
+        - categorize
+        - external
+      dimension: conformity
+      severity: error
+  - name: namespace
+    logicalType: integer
+    physicalType: int
+    required: true
+    quality:
+    - id: R004
+      name: namespace_range
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: between
+        value:
+        - -2
+        - 32767
+      dimension: accuracy
+      severity: error
+  - name: title
+    logicalType: string
+    physicalType: string
+    required: true
+    quality:
+    - id: R005
+      name: title_length
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: length_between
+        value:
+        - 1
+        - 255
+      dimension: conformity
+      severity: error
+  - name: user
+    logicalType: string
+    physicalType: '["null","string","int"]'
+    required: false
+    classification: personal
+    description: rc_user_text. Hashed to editor_key before landing; never written to Postgres.
+    quality:
+    - id: Q01
+      name: user_null_rate
+      type: library
+      metric: nullValues
+      mustBeLessOrEqualTo: 1
+      unit: percent
+      dimension: completeness
+      severity: warning
+      description: Per 5-minute window, checked by obskit, never per record.
+  - name: bot
+    logicalType: boolean
+    physicalType: boolean
+    required: true
+  - name: minor
+    logicalType: boolean
+    physicalType: '["null","boolean"]'
+    required: false
+  - name: timestamp
+    logicalType: integer
+    physicalType: long
+    required: true
+    description: Event time, Unix seconds, UTC. Decides the hour and the day.
+    customProperties:
+    - property: unit
+      value: s
+    quality:
+    - id: R006
+      name: timestamp_is_seconds
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: between
+        value:
+        - 1000000000
+        - 9999999999
+      dimension: accuracy
+      severity: error
+      description: A millisecond value (about 1.7e12) fails. Catches a seconds to milliseconds change.
+    - id: R007
+      name: timestamp_not_future
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: not_after_produced
+        value: 300
+      dimension: accuracy
+      severity: error
+      description: timestamp <= produced_at_ms / 1000 + 300 (header from the producer).
+    - id: R008
+      name: timestamp_not_too_late
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: not_before_produced
+        value: 86400
+      dimension: timeliness
+      severity: error
+      description: produced_at_ms / 1000 - timestamp <= 86400. Bounds lateness so hourly and daily totals converge.
+  - name: length_old
+    logicalType: integer
+    physicalType: '["null","long"]'
+    required: false
+    customProperties:
+    - property: unit
+      value: byte
+    quality:
+    - id: R009
+      name: length_old_non_negative
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: between
+        value:
+        - 0
+        - 2147483647
+      dimension: accuracy
+      severity: error
+      description: Null passes; checked only when present.
+  - name: length_new
+    logicalType: integer
+    physicalType: '["null","long"]'
+    required: false
+    customProperties:
+    - property: unit
+      value: byte
+    quality:
+    - id: R010
+      name: length_new_non_negative
+      type: custom
+      engine: dcg-validator
+      implementation:
+        check: between
+        value:
+        - 0
+        - 2147483647
+      dimension: accuracy
+      severity: error
+      description: Null passes; checked only when present.
+slaProperties:
+- id: freshness
+  property: latency
+  value: 5
+  unit: m
+  description: Newest rc.clean record has produced_at at most 5 minutes old while the source is connected.
+- id: closeLateness
+  property: allowedLateness
+  value: 10
+  unit: m
+  description: An event hour H is final when the landed event-time watermark passes H + 1 h + 10 m.
+- id: maxLateness
+  property: maxLateness
+  value: 24
+  unit: h
+  description: Rule R008. Later events go to rc.dlq.
+- id: hourlyAvailability
+  property: timeOfAvailability
+  value: H+75m
+  description: mart.wiki_hourly row for hour H is final by H + 75 minutes.
+- id: maxViolationRate
+  property: maxViolationRate
+  value: 5
+  unit: percent
+  description: Over 5 minutes of processing, at least 500 records. Above it the validator halts.
+- id: warnViolationRate
+  property: warnViolationRate
+  value: 0.1
+  unit: percent
+  description: Over 5 minutes. Above it obskit sends a warn alert to the owner.
+- id: retention
+  property: retention
+  value: 7
+  unit: d
+  description: rc.raw and rc.clean. rc.dlq keeps 14 days.
+- id: dlqTriage
+  property: dlqTriage
+  value: 1
+  unit: d
+  description: Every rc.dlq record is replayed or discarded within one business day.
+customProperties:
+- property: registrySubject
+  value: wiki.recentchange.v1
+- property: compatibility
+  value: FULL_TRANSITIVE
+- property: schemaFile
+  value: schema.avsc
+- property: consumersFile
+  value: consumers.yaml
+- property: wireFormat
+  value: confluent
+- property: streams
+  value:
+  - rc.raw
+  - rc.clean
+  - rc.dlq
+- property: deleteModel
+  value: none
