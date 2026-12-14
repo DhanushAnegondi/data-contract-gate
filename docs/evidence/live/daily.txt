@@ -1,0 +1,24 @@
+The run covers part of UTC day 2026-12-14 (events from 02:59Z to about 05:25Z). daily-inputs allows day D only after the event watermark passes D + 2 days 01:00, which is 2026-12-16T01:00Z here. A refusal (exit 2) is expected, and it shows the guard works. Spark is not started.
+$ make daily DAY=2026-12-14; echo make_daily_exit=$?; ls data/landing/_daily/ 2>&1; docker exec dcg-postgres psql -U dcg_admin -d dcg -c 'select count(*) as wiki_daily_rows from mart.wiki_daily'; docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select check_id, status, violations, ran_at from ops.dq_result where check_id in ('hourly_vs_daily', 'daily_stale') order by ran_at desc limit 2"
+at: 2026-12-14T05:23:10Z
+mkdir -p data/landing/_daily
+docker compose --profile app run --rm --no-deps validator python -m wikistream daily-inputs --day 2026-12-14 --out /data/landing/_daily/2026-12-14.list
+ Container dcg-validator-run-77720afab4c8 Creating 
+ Container dcg-validator-run-77720afab4c8 Created 
+daily-inputs: 2026-12-14 is not closed (event watermark 1797225748000 ms)
+
+make: *** [Makefile:35: daily] Error 2
+make_daily_exit=2
+ wiki_daily_rows 
+-----------------
+               0
+(1 row)
+
+    check_id     | status | violations |            ran_at             
+-----------------+--------+------------+-------------------------------
+ hourly_vs_daily | pass   |          0 | 2026-12-14 05:23:03.747204+00
+ daily_stale     | pass   |          0 | 2026-12-14 05:23:03.738378+00
+(2 rows)
+
+exit=0
+

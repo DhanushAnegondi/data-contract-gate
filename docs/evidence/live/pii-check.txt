@@ -1,0 +1,12 @@
+check: no raw editor (user) name reaches Postgres or the landing Parquet files
+method: decode every rc.raw record from offset 0 and collect the set of raw user names (kept in memory only, never written). Then compare it with every non-null value of every text/varchar/json/jsonb column in schemas ops, mart and public of database dcg (exact match, plus substring match for names of 6 or more characters), and with every value of every string column in every landing Parquet file.
+$ PG_ADMIN_DSN=... uv run python <scratch>/export_recompute.py data/recompute 2026-12-14T02:00:00 2026-12-14T03:00:00 2026-12-14T04:00:00
+at: 2026-12-14T05:23Z
+rc.raw read offset 0..268047 (exclusive): 268047 records, undecodable 0
+records with event hour in ['2026-12-14T02:00:00+00:00', '2026-12-14T03:00:00+00:00', '2026-12-14T04:00:00+00:00']: 225811
+mart.wiki_hourly rows for those hours: 399, final: 399
+distinct raw user names seen in rc.raw (held in memory only): 6082
+postgres: 34 text/json columns, 85377 values scanned, user-name hits 0
+parquet: 142 files, 268494 rows, columns ['bot', 'editor_key', 'event_id', 'event_ts_ms', 'length_new', 'length_old', 'minor', 'namespace', 'produced_at_ms', 'src_offset', 'type', 'wiki']
+parquet: user-name hits in string columns 0; 'user' column present: False
+exit=0

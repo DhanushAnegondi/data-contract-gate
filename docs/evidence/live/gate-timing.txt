@@ -1,0 +1,16 @@
+$ echo machine: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), cores=$(nproc), $(grep MemTotal /proc/meminfo | tr -s ' '); echo note: the live pipeline was running during these runs; echo change: clone of main at $(git -C <scratch>/gate-clone rev-parse --short main), branch pr-drop-bot with 2 commits; git -C <scratch>/gate-clone log --oneline main..pr-drop-bot; for i in 1 2 3 4 5; do s=$(date +%s.%N); uv run python -m contractgate check --repo <scratch>/gate-clone --base main --head pr-drop-bot --out <scratch>/gate-out-$i --subject-prefix timing-$i- > <scratch>/gate-out-$i.log 2>&1; rc=$?; e=$(date +%s.%N); echo run=$i exit=$rc wall_s=$(python3 -c "print(round($e-$s,3))") $(tail -1 <scratch>/gate-out-$i.log); done; python3 -c "
+import json; r=json.load(open('<scratch>/gate-out-1/gate-report.json')); print('run1 findings:', sorted({f['check'] for f in r['findings']}), 'affected:', sorted({a['id'] for a in r['affected']}))"
+at: 2026-12-14T03:00:59Z
+machine: AMD EPYC, cores=8, MemTotal: 16371296 kB
+note: the live pipeline was running during these runs
+change: clone of main at ae8af59, branch pr-drop-bot with 2 commits
+c703f9d contract: consumers stop reading bot
+062c66f contract: drop bot from v1 schema
+run=1 exit=1 wall_s=0.484 contractgate check: breaking, 3 findings, exit 1
+run=2 exit=1 wall_s=0.471 contractgate check: breaking, 3 findings, exit 1
+run=3 exit=1 wall_s=0.447 contractgate check: breaking, 3 findings, exit 1
+run=4 exit=1 wall_s=0.5 contractgate check: breaking, 3 findings, exit 1
+run=5 exit=1 wall_s=0.504 contractgate check: breaking, 3 findings, exit 1
+run1 findings: ['REG', 'RES', 'S06'] affected: ['freshness-monitor', 'hourly-aggregate', 'lander', 'spark-daily', 'translator-v2', 'wiki-trends-dashboard']
+exit=0
+

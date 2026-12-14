@@ -1,0 +1,13 @@
+$ make drill NAME=field-removed
+at: 2026-12-14T03:00:23Z
+uv run python scripts/drill.py field-removed
+drill field-removed
+contractgate check: breaking, 3 findings, exit 1
+  change: head drops field bot (no default) from contract and Avro schema
+  findings: REG,RES,S06
+  check exit: 1 [ok]
+  compatibility check fired: REG [ok]
+  consumers named: freshness-monitor,hourly-aggregate,lander,spark-daily,translator-v2,wiki-trends-dashboard [ok]
+RESULT PASS
+exit=0
+

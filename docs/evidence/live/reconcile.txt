@@ -1,0 +1,23 @@
+$ echo window: rc.raw offsets [0, 265403), B = validator max committed last_offset + 1 read at $(date -u +%FT%TZ); docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select consumer_id, count(*) commits, min(first_offset), max(last_offset), sum(n_in) n_in, sum(n_out) n_out, sum(n_dlq) n_dlq from ops.stream_commit where consumer_id = 'validator' and last_offset < 265403 group by 1"; time uv run python -m wikistream reconcile --from 0 --to 265403
+at: 2026-12-14T05:22:12Z
+bash: -c: line 1: syntax error near unexpected token `)'
+bash: -c: line 1: `echo window: rc.raw offsets [0, 265403), B = validator max committed last_offset + 1 read at $(date -u +%FT%TZ); docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select consumer_id, count(*) commits, min(first_offset), max(last_offset), sum(n_in) n_in, sum(n_out) n_out, sum(n_dlq) n_dlq from ops.stream_commit where consumer_id = 'validator' and last_offset < 265403 group by 1"; time uv run python -m wikistream reconcile --from 0 --to 265403'
+exit=2
+
+note: the attempt above failed in my shell quoting (unquoted parenthesis), not in reconcile; rerun below.
+$ echo 'window: rc.raw offsets from 0 to 265403 exclusive; 265403 = validator max committed last_offset + 1, read at 05:22:12Z'; docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select consumer_id, count(*) commits, min(first_offset), max(last_offset), sum(n_in) n_in, sum(n_out) n_out, sum(n_dlq) n_dlq from ops.stream_commit where consumer_id = 'validator' and last_offset < 265403 group by 1"; time uv run python -m wikistream reconcile --from 0 --to 265403; echo reconcile_exit=$?
+at: 2026-12-14T05:22:24Z
+window: rc.raw offsets from 0 to 265403 exclusive; 265403 = validator max committed last_offset + 1, read at 05:22:12Z
+ consumer_id | commits | min |  max   |  n_in  | n_out  | n_dlq 
+-------------+---------+-----+--------+--------+--------+-------
+ validator   |    8031 |   0 | 265402 | 265403 | 265397 |     6
+(1 row)
+
+reconcile [0, 265403): read 265403, clean 265397, dlq 6, missing [], both [], extra [], uncovered [], overlap [], ledger n_in 265403
+
+real	0m22.046s
+user	0m19.210s
+sys	0m4.024s
+reconcile_exit=0
+exit=0
+

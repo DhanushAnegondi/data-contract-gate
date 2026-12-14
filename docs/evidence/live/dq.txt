@@ -1,0 +1,79 @@
+$ time uv run python -m dqkit run; docker exec dcg-postgres psql -U dcg_admin -d dcg -c 'select check_id, status, violations, ran_at from ops.dq_result where run_id = (select run_id from ops.dq_result order by ran_at desc limit 1) order by check_id'
+at: 2026-12-14T05:22:12Z
+dqkit: relation "dq_result" does not exist
+LINE 1: insert into dq_result (run_id, check_id, ran_at, status, vio...
+                    ^
+
+real	0m0.506s
+user	0m0.313s
+sys	0m0.173s
+      check_id       | status | violations |            ran_at             
+---------------------+--------+------------+-------------------------------
+ commit_overlaps     | pass   |          0 | 2026-12-14 02:17:16.962849+00
+ daily_stale         | pass   |          0 | 2026-12-14 02:17:16.965881+00
+ dlq_untriaged_age   | pass   |          0 | 2026-12-14 02:17:16.967941+00
+ hourly_sanity       | pass   |          0 | 2026-12-14 02:17:16.971492+00
+ hourly_vs_daily     | pass   |          0 | 2026-12-14 02:17:16.973877+00
+ hour_not_final      | pass   |          0 | 2026-12-14 02:17:16.970261+00
+ landing_files_exist | pass   |          0 | 2026-12-14 02:17:16.975008+00
+(7 rows)
+
+exit=0
+
+note: the run above had DQ_SEARCH_PATH unset in my host shell (it is set in .env), so dqkit could not find dq_result and the exit shown is psql's; the table it printed is from an earlier 02:17Z run, not this one. Rerun below with DQ_SEARCH_PATH from .env.
+$ echo DQ_SEARCH_PATH=$DQ_SEARCH_PATH DQ_CHECKS_DIR=$DQ_CHECKS_DIR; ls dq/checks; time uv run python -m dqkit run; echo dqkit_exit=$?; docker exec dcg-postgres psql -U dcg_admin -d dcg -c 'select check_id, status, violations, ran_at from ops.dq_result where run_id = (select run_id from ops.dq_result order by ran_at desc limit 1) order by check_id'
+at: 2026-12-14T05:22:47Z
+DQ_SEARCH_PATH=ops,mart DQ_CHECKS_DIR=dq/checks
+commit_overlaps.error.sql
+daily_stale.warn.sql
+dlq_untriaged_age.warn.sql
+hourly_sanity.error.sql
+hourly_vs_daily.error.sql
+hour_not_final.warn.sql
+landing_files_exist.error.py
+__pycache__
+pass error commit_overlaps 0
+pass warn daily_stale 0
+pass warn dlq_untriaged_age 0
+pass warn hour_not_final 0
+pass error hourly_sanity 0
+pass error hourly_vs_daily 0
+fail error landing_files_exist 141
+
+real	0m0.217s
+user	0m0.122s
+sys	0m0.035s
+dqkit_exit=1
+      check_id       | status | violations |            ran_at             
+---------------------+--------+------------+-------------------------------
+ commit_overlaps     | pass   |          0 | 2026-12-14 05:22:47.263496+00
+ daily_stale         | pass   |          0 | 2026-12-14 05:22:47.273024+00
+ dlq_untriaged_age   | pass   |          0 | 2026-12-14 05:22:47.27639+00
+ hourly_sanity       | pass   |          0 | 2026-12-14 05:22:47.282348+00
+ hourly_vs_daily     | pass   |          0 | 2026-12-14 05:22:47.28629+00
+ hour_not_final      | pass   |          0 | 2026-12-14 05:22:47.280305+00
+ landing_files_exist | fail   |        141 | 2026-12-14 05:22:47.288878+00
+(7 rows)
+
+exit=0
+
+note: landing_files_exist failed with 141 violations when run on the host. ops.landing_file.path holds the
+absolute container path (/data/landing/...), and the check joins it to LANDING_DIR. On the host that path does not
+exist, so all 141 rows fail. The 141 files are on disk under <repo>/data/landing (shown below). The rerun below
+runs dqkit inside the app image, where /data/landing is mounted. That is the path layout the manifest was written for.
+$ docker exec dcg-postgres psql -U dcg_admin -d dcg -Atc 'select count(*) from ops.landing_file'; find data/landing/wiki-recentchange -name '*.parquet' | wc -l; docker compose --profile app run --rm --no-deps -v ./dq:/app/dq:ro -e DQ_CHECKS_DIR=/app/dq/checks -e DQ_SEARCH_PATH=ops,mart validator python -m dqkit run; echo dqkit_exit=$?
+at: 2026-12-14T05:23:01Z
+141
+141
+ Container dcg-validator-run-5a6889e0de8f Creating 
+ Container dcg-validator-run-5a6889e0de8f Created 
+pass error commit_overlaps 0
+pass warn daily_stale 0
+pass warn dlq_untriaged_age 0
+pass warn hour_not_final 0
+pass error hourly_sanity 0
+pass error hourly_vs_daily 0
+pass error landing_files_exist 0
+dqkit_exit=0
+exit=0
+

@@ -1,0 +1,49 @@
+$ echo machine: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs), $(nproc) logical cores, $(grep MemTotal /proc/meminfo | tr -s ' '); echo 'live validator latency: the run window after the catch-up backlog (validator caught up by 03:06:55Z) to the reconcile cut. It includes the producer batch wait and the broker hop, so it is an upper bound on the latency the validator adds.'; uv run python <scratch>/latency.py 2026-12-14T03:08:00+00:00 2026-12-14T05:22:12+00:00; echo latency_exit=$?
+at: 2026-12-14T05:26:54Z
+machine: AMD EPYC, 8 logical cores, MemTotal: 16371296 kB
+live validator latency: the run window after the catch-up backlog (validator caught up by 03:06:55Z) to the reconcile cut. It includes the producer batch wait and the broker hop, so it is an upper bound on the latency the validator adds.
+bash: line 1: scratch: No such file or directory
+latency_exit=1
+exit=0
+
+note: the attempt above failed on my placeholder path, not in the script; rerun below.
+$ time uv run python <scratch>/latency.py 2026-12-14T03:08:00+00:00 2026-12-14T05:22:12+00:00; echo latency_exit=$?
+at: 2026-12-14T05:26:58Z
+validator commits 7954 between 2026-12-14 03:08:00+00:00 and 2026-12-14 05:22:12+00:00, rc.raw offsets 15800..265370
+records matched 249571
+produced_at_ms (producer clock) to validator commit, ms: p50 515, p95 971, p99 1009, max 3141
+
+real	0m11.963s
+user	0m10.619s
+sys	0m2.301s
+latency_exit=0
+exit=0
+
+$ RUN_PERF=1 uv run pytest tests/integration/test_m13_seams.py -q -k perf -s; echo pytest_exit=$?
+at: 2026-12-14T05:27:16Z
+
+confirm per message 1730 msg/s; batch of 1000 34461 msg/s; batch of 100 p99 6.1 ms
+.
+=============================== warnings summary ===============================
+tests/integration/test_m13_seams.py::test_publish_batch_of_100_p99_under_20_ms
+  <repo>/tests/integration/test_m13_seams.py:71: DeprecationWarning: BlockingConnection is deprecated and will be removed in Pika 2.0. Use Connection instead, which runs its own IOLoop on a background thread and provides a thread-safe blocking API that does not stall heartbeats on slow message processing. See https://pika.github.io/pika/latest/modules/adapters/thread_safe/
+    conn = pika.BlockingConnection(pika.URLParameters(AMQP))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 7 deselected, 1 warning in 3.32s
+pytest_exit=0
+exit=0
+
+$ echo 'validator throughput with 1% bad records. Harness: the drill sandbox (own database, streams and subject). 100,000 fixture events, every 100th with timestamp in ms (R006). Encode and publish all, then time validator.run over the backlog until offset n-1. Three runs, one at a time. The live pipeline kept running at about 30 events/s.'; time uv run python <scratch>/perf_validator.py 100000 3; echo perf_exit=$?
+at: 2026-12-14T05:27:20Z
+validator throughput with 1% bad records. Harness: the drill sandbox (own database, streams and subject). 100,000 fixture events, every 100th with timestamp in ms (R006). Encode and publish all, then time validator.run over the backlog until offset n-1. Three runs, one at a time. The live pipeline kept running at about 30 events/s.
+run=1 n=100000 bad=1000 validator_exit=0 clean=99000 dlq=1000 dlq_rules=[('R006', 1000)] encode+publish_s=5.75 (17399 rec/s) validate_s=12.22 (8185 rec/s)
+run=2 n=100000 bad=1000 validator_exit=0 clean=99000 dlq=1000 dlq_rules=[('R006', 1000)] encode+publish_s=6.88 (14532 rec/s) validate_s=20.23 (4943 rec/s)
+run=3 n=100000 bad=1000 validator_exit=0 clean=99000 dlq=1000 dlq_rules=[('R006', 1000)] encode+publish_s=6.79 (14737 rec/s) validate_s=15.53 (6439 rec/s)
+
+real	1m45.796s
+user	1m20.397s
+sys	0m11.583s
+perf_exit=0
+exit=0
+

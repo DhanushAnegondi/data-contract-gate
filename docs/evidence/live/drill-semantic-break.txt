@@ -1,0 +1,26 @@
+$ time make drill NAME=semantic-break; echo drill_exit=$?
+at: 2026-12-14T05:25:47Z
+uv run python scripts/drill.py semantic-break
+{"event": "alert", "check_id": "maxViolationRate", "subject": "wiki-recentchange", "severity": "page", "owner": "wiki-ingest-oncall", "message": "breaker: 1224 of 1224 dead-lettered in 300 s", "dedup_key": "halt:wiki-recentchange:1"}
+<repo>/scripts/drill.py:169: DeprecationWarning: BlockingConnection is deprecated and will be removed in Pika 2.0. Use Connection instead, which runs its own IOLoop on a background thread and provides a thread-safe blocking API that does not stall heartbeats on slow message processing. See https://pika.github.io/pika/latest/modules/adapters/thread_safe/
+  with contextlib.closing(pika.BlockingConnection(pika.URLParameters(AMQP))) as conn:
+drill semantic-break
+  injected: 2000 records, timestamp in ms on subject drill-ebd68925.v1
+  validator returns HALTED: 5 [ok]
+  open halt rows: 1 [ok]
+  offsets committed before the halt: 1224 [ok]
+  dlq rows with a rule other than R006: 0 [ok]
+  dlq index rows >= ms records processed: 1224 >= 1224 [ok]
+  committed offsets missing from rc.dlq: 0 [ok]
+  ms records in rc.clean: 0 [ok]
+reconcile [0, 1224): read 1224, clean 0, dlq 1224, missing [], both [], extra [], uncovered [], overlap [], ledger n_in 1224
+  reconcile over committed offsets: exit 0 [ok]
+  page alert to the contract owner: [('wiki-ingest-oncall',)] [ok]
+RESULT PASS
+
+real	0m16.712s
+user	0m1.758s
+sys	0m0.835s
+drill_exit=0
+exit=0
+

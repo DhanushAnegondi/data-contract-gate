@@ -1,0 +1,644 @@
+$ date -u +%FT%TZ; docker compose --profile app up -d producer validator lander hourly; docker compose --profile app ps --format '{{.Name}} {{.Status}}'
+at: 2026-12-14T02:58:44Z
+2026-12-14T02:58:44Z
+ Volume dcg_schema-cache Creating 
+ Volume dcg_schema-cache Created 
+ Container dcg-postgres Running 
+ Container dcg-registry Running 
+ Container dcg-rabbitmq Running 
+ Container dcg-lander-1 Creating 
+ Container dcg-producer-1 Creating 
+ Container dcg-hourly-1 Creating 
+ Container dcg-validator-1 Creating 
+ Container dcg-hourly-1 Created 
+ Container dcg-validator-1 Created 
+ Container dcg-lander-1 Created 
+ Container dcg-producer-1 Created 
+ Container dcg-postgres Waiting 
+ Container dcg-postgres Healthy 
+ Container dcg-postgres Waiting 
+ Container dcg-rabbitmq Waiting 
+ Container dcg-registry Waiting 
+ Container dcg-rabbitmq Waiting 
+ Container dcg-registry Waiting 
+ Container dcg-postgres Waiting 
+ Container dcg-registry Waiting 
+ Container dcg-postgres Waiting 
+ Container dcg-rabbitmq Waiting 
+ Container dcg-registry Waiting 
+ Container dcg-postgres Waiting 
+ Container dcg-rabbitmq Waiting 
+ Container dcg-postgres Healthy 
+ Container dcg-rabbitmq Healthy 
+ Container dcg-postgres Healthy 
+ Container dcg-postgres Healthy 
+ Container dcg-registry Healthy 
+ Container dcg-rabbitmq Healthy 
+ Container dcg-registry Healthy 
+ Container dcg-hourly-1 Starting 
+ Container dcg-rabbitmq Healthy 
+ Container dcg-postgres Healthy 
+ Container dcg-registry Healthy 
+ Container dcg-lander-1 Starting 
+ Container dcg-rabbitmq Healthy 
+ Container dcg-validator-1 Starting 
+ Container dcg-registry Healthy 
+ Container dcg-producer-1 Starting 
+ Container dcg-hourly-1 Started 
+ Container dcg-producer-1 Started 
+ Container dcg-lander-1 Started 
+ Container dcg-validator-1 Started 
+dcg-hourly-1 Up Less than a second
+dcg-lander-1 Up Less than a second
+dcg-postgres Up 2 hours (healthy)
+dcg-producer-1 Up Less than a second
+dcg-rabbitmq Up About an hour (healthy)
+dcg-registry Up 2 hours (healthy)
+dcg-validator-1 Up Less than a second
+exit=0
+
+note: the first start ran a stale dcg-app:dev image (created 2026-12-14T01:24:44Z, before HEAD ae8af59 at 02:55:58Z); every app container restart-looped with 'not built'. Rebuilt from HEAD below, then recreated.
+$ docker compose --profile app build 2>&1 | tail -5; docker image inspect dcg-app:dev --format 'image created {{.Created}} id {{.Id}}'; git rev-parse --short HEAD; docker compose --profile app up -d --force-recreate producer validator lander hourly 2>&1 | tail -4; date -u +%FT%TZ
+at: 2026-12-14T02:58:55Z
+#22 DONE 0.0s
+ Image dcg-app:dev Built 
+ Image dcg-app:dev Built 
+ Image dcg-app:dev Built 
+ Image dcg-app:dev Built 
+image created 2026-12-14T02:59:00.109341705Z id sha256:da00ea2b02292bf54fba03dc5701ba3be65b01845f532cb9f41ecab922e235d6
+ae8af59
+ Container dcg-lander-1 Started 
+ Container dcg-hourly-1 Started 
+ Container dcg-validator-1 Started 
+ Container dcg-producer-1 Started 
+2026-12-14T02:59:13Z
+exit=0
+
+note: after the rebuild, the validator restart-looped on "output streams missing: ['rc.clean', 'rc.dlq']" and the
+lander on "NOT_FOUND - no queue 'rc.clean'": no service, make target or migration declares the live streams.
+The producer restart-looped on "config: 'WIKI_SSE_URL'": compose.yaml does not pass WIKI_SSE_URL.
+Operational workaround (no code change): declare the four streams with the project's own Stream.declare using
+the design section 3 values (7D, 10 GB), and start the producer with a compose override file that adds
+WIKI_SSE_URL=https://stream.wikimedia.org/v2/stream/recentchange (the value in docs/interfaces.md section 3).
+$ uv run python -c "
+from wikistream.rmq import Stream
+s = Stream('$RABBITMQ_URL')
+for n in ['rc.raw', 'rc.clean', 'rc.dlq', 'rc.v2.clean']:
+    s.declare(n, '7D', 10_000_000_000)
+    print(n, 'declared, tail_offset', s.tail_offset(n))
+s.close()
+"; cat <scratch>/override.yaml; docker compose -f compose.yaml -f <scratch>/override.yaml --profile app up -d producer validator lander hourly 2>&1 | tail -4; date -u +%FT%TZ
+at: 2026-12-14T02:59:38Z
+rc.raw declared, tail_offset 0
+rc.clean declared, tail_offset 0
+rc.dlq declared, tail_offset 0
+rc.v2.clean declared, tail_offset 0
+services:
+  producer:
+    environment:
+      WIKI_SSE_URL: https://stream.wikimedia.org/v2/stream/recentchange
+ Container dcg-rabbitmq Healthy 
+ Container dcg-rabbitmq Healthy 
+ Container dcg-rabbitmq Healthy 
+ Container dcg-producer-1 Started 
+2026-12-14T02:59:48Z
+exit=0
+
+note: host translator started 02:59:20Z exited on the missing rc.clean stream; restarted 2026-12-14T03:00:02Z with PID 720899. Host monitor PID 716312 (uv run python -m wikistream monitor).
+$ echo RUN WINDOW START: validator restart on 16fbf89, snapshots above this line are pre-run; docker compose -f compose.yaml -f <scratch>/override.yaml --profile app up -d --build validator 2>&1 | tail -3; docker image inspect dcg-app:dev --format 'image created {{.Created}} id {{.Id}}'; git rev-parse --short HEAD; date -u +%FT%TZ
+at: 2026-12-14T03:06:43Z
+RUN WINDOW START: validator restart on 16fbf89, snapshots above this line are pre-run
+ Container dcg-registry Healthy 
+ Container dcg-validator-1 Starting 
+ Container dcg-validator-1 Started 
+image created 2026-12-14T03:06:46.329174196Z id sha256:0b17573ebf8766d0e6c683126037bc459f96902b015d964db158edc76a715c43
+16fbf89
+2026-12-14T03:06:48Z
+exit=0
+
+== snapshot 0 (run start + catch-up)
+snapshot at 2026-12-14T03:07:02Z
+stream message counts (rabbitmqctl list_queues messages: a broker metric, approximate for streams; exact counts are in reconcile.txt):
+rc.dlq	stream	0
+rc.v2.clean	stream	13742
+rc.raw	stream	13710
+rc.clean	stream	13742
+  consumer_id  |  stream  | commits | first | last  | n_in  | n_out | n_dlq |          last_commit          
+---------------+----------+---------+-------+-------+-------+-------+-------+-------------------------------
+ lander        | rc.clean |       1 |     0 |   173 |   174 |   174 |     0 | 2026-12-14 03:00:50.215004+00
+ translator-v2 | rc.clean |      13 |     0 | 13863 | 13864 | 13864 |     0 | 2026-12-14 03:07:01.985906+00
+ validator     | rc.raw   |      19 |     0 | 13846 | 13847 | 13847 |     0 | 2026-12-14 03:07:02.066382+00
+(3 rows)
+
+  consumer_id  | first_offset | last_offset | n_in | n_out | n_dlq |         committed_at          
+---------------+--------------+-------------+------+-------+-------+-------------------------------
+ validator     |        13781 |       13846 |   66 |    66 |     0 | 2026-12-14 03:07:02.066382+00
+ translator-v2 |        13813 |       13863 |   51 |    51 |     0 | 2026-12-14 03:07:01.985906+00
+ validator     |        13771 |       13780 |   10 |    10 |     0 | 2026-12-14 03:07:01.052391+00
+ translator-v2 |        13803 |       13812 |   10 |    10 |     0 | 2026-12-14 03:07:00.960551+00
+ validator     |        13749 |       13770 |   22 |    22 |     0 | 2026-12-14 03:07:00.04657+00
+(5 rows)
+
+  job   | value | case 
+--------+-------+------
+ hourly |     1 | 
+(1 row)
+
+ event_watermark_utc | landing_files | landed_rows 
+---------------------+---------------+-------------
+ 2026-12-14 02:59:55 |             1 |         174
+(1 row)
+
+          hour          | final | wikis | events 
+------------------------+-------+-------+--------
+ 2026-12-14 02:00:00+00 | f     |    21 |    174
+(1 row)
+
+ hour | wiki | events | edits | new_pages | bot_events | distinct_editors | bytes_delta | revision 
+------+------+--------+-------+-----------+------------+------------------+-------------+----------
+(0 rows)
+
+ stage | rule_id | count 
+-------+---------+-------
+(0 rows)
+
+              at               | source |    check_id    | severity |     subject      |    owner     |                     message                     
+-------------------------------+--------+----------------+----------+------------------+--------------+-------------------------------------------------
+ 2026-12-14 02:59:19.8954+00   | obskit | missing_values | page     | mart.wiki_hourly | platform-obs | missing_values mart.wiki_hourly: 1 over limit 0
+ 2026-12-14 02:59:19.8954+00   | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: inf over limit 300
+ 2026-12-14 03:05:19.938367+00 | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: 323.276 over limit 300
+(3 rows)
+
+ halt_id | contract | opened_at | reason | closed_at 
+---------+----------+-----------+--------+-----------
+(0 rows)
+
+  consumer_id  |     contract      | major |         last_seen_at          
+---------------+-------------------+-------+-------------------------------
+ lander        | wiki-recentchange |     1 | 2026-12-14 03:00:50.215004+00
+ translator-v2 | wiki-recentchange |     1 | 2026-12-14 03:07:02.991197+00
+ validator     | wiki-recentchange |     1 | 2026-12-14 03:07:03.077125+00
+(3 rows)
+
+snapshot at 2026-12-14T03:25:11Z
+stream message counts (rabbitmqctl list_queues messages: a broker metric, approximate for streams; exact counts are in reconcile.txt):
+rc.dlq	stream	0
+rc.v2.clean	stream	48306
+rc.raw	stream	48274
+rc.clean	stream	48306
+  consumer_id  |  stream  | commits | first | last  | n_in  | n_out | n_dlq |          last_commit          
+---------------+----------+---------+-------+-------+-------+-------+-------+-------------------------------
+ lander        | rc.clean |      19 |     0 | 47844 | 47845 | 47845 |     0 | 2026-12-14 03:24:54.339777+00
+ translator-v2 | rc.clean |    1090 |     0 | 48358 | 48359 | 48359 |     0 | 2026-12-14 03:25:11.380063+00
+ validator     | rc.raw   |    1096 |     0 | 48362 | 48363 | 48363 |     0 | 2026-12-14 03:25:11.998328+00
+(3 rows)
+
+  consumer_id  | first_offset | last_offset | n_in | n_out | n_dlq |         committed_at          
+---------------+--------------+-------------+------+-------+-------+-------------------------------
+ validator     |        48309 |       48362 |   54 |    54 |     0 | 2026-12-14 03:25:11.998328+00
+ translator-v2 |        48323 |       48358 |   36 |    36 |     0 | 2026-12-14 03:25:11.380063+00
+ validator     |        48274 |       48308 |   35 |    35 |     0 | 2026-12-14 03:25:10.985233+00
+ translator-v2 |        48306 |       48322 |   17 |    17 |     0 | 2026-12-14 03:25:10.366582+00
+ validator     |        48255 |       48273 |   19 |    19 |     0 | 2026-12-14 03:25:09.981436+00
+(5 rows)
+
+  job   | value | case 
+--------+-------+------
+ hourly |    19 | 
+(1 row)
+
+ event_watermark_utc | landing_files | landed_rows 
+---------------------+---------------+-------------
+ 2026-12-14 03:24:53 |            20 |       47845
+(1 row)
+
+          hour          | final | wikis | events 
+------------------------+-------+-------+--------
+ 2026-12-14 02:00:00+00 | t     |    24 |    291
+ 2026-12-14 03:00:00+00 | f     |   153 |  45603
+(2 rows)
+
+          hour          |     wiki     | events | edits | new_pages | bot_events | distinct_editors | bytes_delta | revision 
+------------------------+--------------+--------+-------+-----------+------------+------------------+-------------+----------
+ 2026-12-14 02:00:00+00 | commonswiki  |     64 |    37 |         1 |         50 |               10 |       43694 |        1
+ 2026-12-14 02:00:00+00 | wikidatawiki |     63 |    60 |         2 |         26 |               18 |        8623 |        1
+ 2026-12-14 02:00:00+00 | enwiki       |     44 |    30 |         0 |         19 |               26 |         861 |        1
+ 2026-12-14 02:00:00+00 | arwiki       |     25 |     4 |         0 |         25 |                1 |         204 |        1
+ 2026-12-14 02:00:00+00 | zhwikisource |     16 |     0 |         4 |         16 |                1 |      567995 |        1
+(5 rows)
+
+ stage | rule_id | count 
+-------+---------+-------
+(0 rows)
+
+              at               | source |    check_id    | severity |     subject      |    owner     |                     message                     
+-------------------------------+--------+----------------+----------+------------------+--------------+-------------------------------------------------
+ 2026-12-14 02:59:19.8954+00   | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: inf over limit 300
+ 2026-12-14 02:59:19.8954+00   | obskit | missing_values | page     | mart.wiki_hourly | platform-obs | missing_values mart.wiki_hourly: 1 over limit 0
+ 2026-12-14 03:05:19.938367+00 | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: 323.276 over limit 300
+(3 rows)
+
+ halt_id | contract | opened_at | reason | closed_at 
+---------+----------+-----------+--------+-----------
+(0 rows)
+
+  consumer_id  |     contract      | major |         last_seen_at          
+---------------+-------------------+-------+-------------------------------
+ lander        | wiki-recentchange |     1 | 2026-12-14 03:24:54.339777+00
+ translator-v2 | wiki-recentchange |     1 | 2026-12-14 03:25:12.38779+00
+ validator     | wiki-recentchange |     1 | 2026-12-14 03:25:13.010993+00
+(3 rows)
+
+== snapshot 2 (run window start 03:06:48Z)
+snapshot at 2026-12-14T03:37:00Z
+stream message counts (rabbitmqctl list_queues messages: a broker metric, approximate for streams; exact counts are in reconcile.txt):
+rc.dlq	stream	0
+rc.v2.clean	stream	72074
+rc.raw	stream	72042
+rc.clean	stream	72074
+  consumer_id  |  stream  | commits | first | last  | n_in  | n_out | n_dlq |          last_commit          
+---------------+----------+---------+-------+-------+-------+-------+-------+-------------------------------
+ lander        | rc.clean |      31 |     0 | 72073 | 72074 | 72074 |     0 | 2026-12-14 03:36:57.247177+00
+ translator-v2 | rc.clean |    1791 |     0 | 72160 | 72161 | 72161 |     0 | 2026-12-14 03:37:00.237743+00
+ validator     | rc.raw   |    1795 |     0 | 72128 | 72129 | 72129 |     0 | 2026-12-14 03:37:00.233139+00
+(3 rows)
+
+  consumer_id  | first_offset | last_offset | n_in | n_out | n_dlq |         committed_at          
+---------------+--------------+-------------+------+-------+-------+-------------------------------
+ translator-v2 |        72140 |       72160 |   21 |    21 |     0 | 2026-12-14 03:37:00.237743+00
+ validator     |        72108 |       72128 |   21 |    21 |     0 | 2026-12-14 03:37:00.233139+00
+ translator-v2 |        72110 |       72139 |   30 |    30 |     0 | 2026-12-14 03:36:59.229202+00
+ validator     |        72078 |       72107 |   30 |    30 |     0 | 2026-12-14 03:36:59.225195+00
+ translator-v2 |        72074 |       72109 |   36 |    36 |     0 | 2026-12-14 03:36:58.220509+00
+(5 rows)
+
+  job   | value | case 
+--------+-------+------
+ hourly |    31 | 
+(1 row)
+
+ event_watermark_utc | landing_files | landed_rows 
+---------------------+---------------+-------------
+ 2026-12-14 03:36:56 |            32 |       72074
+(1 row)
+
+          hour          | final | wikis | events 
+------------------------+-------+-------+--------
+ 2026-12-14 02:00:00+00 | t     |    24 |    291
+ 2026-12-14 03:00:00+00 | f     |   173 |  69953
+(2 rows)
+
+          hour          |     wiki     | events | edits | new_pages | bot_events | distinct_editors | bytes_delta | revision 
+------------------------+--------------+--------+-------+-----------+------------+------------------+-------------+----------
+ 2026-12-14 02:00:00+00 | commonswiki  |     64 |    37 |         1 |         50 |               10 |       43694 |        1
+ 2026-12-14 02:00:00+00 | wikidatawiki |     63 |    60 |         2 |         26 |               18 |        8623 |        1
+ 2026-12-14 02:00:00+00 | enwiki       |     44 |    30 |         0 |         19 |               26 |         861 |        1
+ 2026-12-14 02:00:00+00 | arwiki       |     25 |     4 |         0 |         25 |                1 |         204 |        1
+ 2026-12-14 02:00:00+00 | zhwikisource |     16 |     0 |         4 |         16 |                1 |      567995 |        1
+(5 rows)
+
+ stage | rule_id | count 
+-------+---------+-------
+(0 rows)
+
+              at               | source |    check_id    | severity |     subject      |    owner     |                     message                     
+-------------------------------+--------+----------------+----------+------------------+--------------+-------------------------------------------------
+ 2026-12-14 02:59:19.8954+00   | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: inf over limit 300
+ 2026-12-14 02:59:19.8954+00   | obskit | missing_values | page     | mart.wiki_hourly | platform-obs | missing_values mart.wiki_hourly: 1 over limit 0
+ 2026-12-14 03:05:19.938367+00 | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: 323.276 over limit 300
+(3 rows)
+
+ halt_id | contract | opened_at | reason | closed_at 
+---------+----------+-----------+--------+-----------
+(0 rows)
+
+  consumer_id  |     contract      | major |         last_seen_at          
+---------------+-------------------+-------+-------------------------------
+ lander        | wiki-recentchange |     1 | 2026-12-14 03:36:57.247177+00
+ translator-v2 | wiki-recentchange |     1 | 2026-12-14 03:37:01.23971+00
+ validator     | wiki-recentchange |     1 | 2026-12-14 03:37:01.235426+00
+(3 rows)
+
+== snapshot 3 (run window start 03:06:48Z)
+snapshot at 2026-12-14T04:07:00Z
+stream message counts (rabbitmqctl list_queues messages: a broker metric, approximate for streams; exact counts are in reconcile.txt):
+rc.dlq	stream	2
+rc.v2.clean	stream	126712
+rc.raw	stream	126682
+rc.clean	stream	126712
+  consumer_id  |  stream  | commits | first |  last  |  n_in  | n_out  | n_dlq |          last_commit          
+---------------+----------+---------+-------+--------+--------+--------+-------+-------------------------------
+ lander        | rc.clean |      60 |     0 | 125281 | 125282 | 125282 |     0 | 2026-12-14 04:06:04.738501+00
+ translator-v2 | rc.clean |    3574 |     0 | 126772 | 126773 | 126773 |     0 | 2026-12-14 04:07:01.907106+00
+ validator     | rc.raw   |    3578 |     0 | 126740 | 126741 | 126739 |     2 | 2026-12-14 04:07:01.851081+00
+(3 rows)
+
+  consumer_id  | first_offset | last_offset | n_in | n_out | n_dlq |         committed_at          
+---------------+--------------+-------------+------+-------+-------+-------------------------------
+ translator-v2 |       126750 |      126772 |   23 |    23 |     0 | 2026-12-14 04:07:01.907106+00
+ validator     |       126720 |      126740 |   21 |    21 |     0 | 2026-12-14 04:07:01.851081+00
+ translator-v2 |       126737 |      126749 |   13 |    13 |     0 | 2026-12-14 04:07:00.895182+00
+ validator     |       126707 |      126719 |   13 |    13 |     0 | 2026-12-14 04:07:00.842403+00
+ translator-v2 |       126685 |      126736 |   52 |    52 |     0 | 2026-12-14 04:06:59.882046+00
+(5 rows)
+
+  job   | value | case 
+--------+-------+------
+ hourly |    63 | 
+(1 row)
+
+ event_watermark_utc | landing_files | landed_rows 
+---------------------+---------------+-------------
+ 2026-12-14 04:06:03 |            63 |      125282
+(1 row)
+
+          hour          | final | wikis | events 
+------------------------+-------+-------+--------
+ 2026-12-14 02:00:00+00 | t     |    24 |    291
+ 2026-12-14 03:00:00+00 | f     |   196 | 113249
+ 2026-12-14 04:00:00+00 | f     |    90 |  11710
+(3 rows)
+
+          hour          |     wiki     | events | edits | new_pages | bot_events | distinct_editors | bytes_delta | revision 
+------------------------+--------------+--------+-------+-----------+------------+------------------+-------------+----------
+ 2026-12-14 02:00:00+00 | commonswiki  |     64 |    37 |         1 |         50 |               10 |       43694 |        1
+ 2026-12-14 02:00:00+00 | wikidatawiki |     63 |    60 |         2 |         26 |               18 |        8623 |        1
+ 2026-12-14 02:00:00+00 | enwiki       |     44 |    30 |         0 |         19 |               26 |         861 |        1
+ 2026-12-14 02:00:00+00 | arwiki       |     25 |     4 |         0 |         25 |                1 |         204 |        1
+ 2026-12-14 02:00:00+00 | zhwikisource |     16 |     0 |         4 |         16 |                1 |      567995 |        1
+(5 rows)
+
+   stage   | rule_id | count 
+-----------+---------+-------
+ validator | R008    |     2
+(1 row)
+
+              at               | source |    check_id    | severity |     subject      |    owner     |                     message                     
+-------------------------------+--------+----------------+----------+------------------+--------------+-------------------------------------------------
+ 2026-12-14 02:59:19.8954+00   | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: inf over limit 300
+ 2026-12-14 02:59:19.8954+00   | obskit | missing_values | page     | mart.wiki_hourly | platform-obs | missing_values mart.wiki_hourly: 1 over limit 0
+ 2026-12-14 03:05:19.938367+00 | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: 323.276 over limit 300
+(3 rows)
+
+ halt_id | contract | opened_at | reason | closed_at 
+---------+----------+-----------+--------+-----------
+(0 rows)
+
+  consumer_id  |     contract      | major |         last_seen_at          
+---------------+-------------------+-------+-------------------------------
+ lander        | wiki-recentchange |     1 | 2026-12-14 04:06:04.738501+00
+ translator-v2 | wiki-recentchange |     1 | 2026-12-14 04:07:02.919803+00
+ validator     | wiki-recentchange |     1 | 2026-12-14 04:07:02.863896+00
+(3 rows)
+
+== snapshot 4 (run window start 03:06:48Z)
+snapshot at 2026-12-14T04:37:00Z
+stream message counts (rabbitmqctl list_queues messages: a broker metric, approximate for streams; exact counts are in reconcile.txt):
+rc.dlq	stream	3
+rc.v2.clean	stream	180154
+rc.raw	stream	180125
+rc.clean	stream	180154
+  consumer_id  |  stream  | commits | first |  last  |  n_in  | n_out  | n_dlq |          last_commit          
+---------------+----------+---------+-------+--------+--------+--------+-------+-------------------------------
+ lander        | rc.clean |      90 |     0 | 178777 | 178778 | 178778 |     0 | 2026-12-14 04:36:15.057608+00
+ translator-v2 | rc.clean |    5348 |     0 | 180265 | 180266 | 180266 |     0 | 2026-12-14 04:37:02.046724+00
+ validator     | rc.raw   |    5353 |     0 | 180254 | 180255 | 180252 |     3 | 2026-12-14 04:37:02.250157+00
+(3 rows)
+
+  consumer_id  | first_offset | last_offset | n_in | n_out | n_dlq |         committed_at          
+---------------+--------------+-------------+------+-------+-------+-------------------------------
+ validator     |       180215 |      180254 |   40 |    40 |     0 | 2026-12-14 04:37:02.250157+00
+ translator-v2 |       180244 |      180265 |   22 |    22 |     0 | 2026-12-14 04:37:02.046724+00
+ validator     |       180194 |      180214 |   21 |    21 |     0 | 2026-12-14 04:37:01.238367+00
+ translator-v2 |       180201 |      180243 |   43 |    43 |     0 | 2026-12-14 04:37:01.032995+00
+ validator     |       180172 |      180193 |   22 |    22 |     0 | 2026-12-14 04:37:00.225907+00
+(5 rows)
+
+  job   | value | case 
+--------+-------+------
+ hourly |    93 | 
+(1 row)
+
+ event_watermark_utc | landing_files | landed_rows 
+---------------------+---------------+-------------
+ 2026-12-14 04:36:13 |            93 |      178778
+(1 row)
+
+          hour          | final | wikis | events 
+------------------------+-------+-------+--------
+ 2026-12-14 02:00:00+00 | t     |    24 |    291
+ 2026-12-14 03:00:00+00 | t     |   196 | 113249
+ 2026-12-14 04:00:00+00 | f     |   158 |  65204
+(3 rows)
+
+          hour          |     wiki     | events | edits | new_pages | bot_events | distinct_editors | bytes_delta | revision 
+------------------------+--------------+--------+-------+-----------+------------+------------------+-------------+----------
+ 2026-12-14 02:00:00+00 | commonswiki  |     64 |    37 |         1 |         50 |               10 |       43694 |        1
+ 2026-12-14 02:00:00+00 | wikidatawiki |     63 |    60 |         2 |         26 |               18 |        8623 |        1
+ 2026-12-14 02:00:00+00 | enwiki       |     44 |    30 |         0 |         19 |               26 |         861 |        1
+ 2026-12-14 02:00:00+00 | arwiki       |     25 |     4 |         0 |         25 |                1 |         204 |        1
+ 2026-12-14 02:00:00+00 | zhwikisource |     16 |     0 |         4 |         16 |                1 |      567995 |        1
+ 2026-12-14 03:00:00+00 | commonswiki  |  42672 | 22768 |        90 |      27839 |              224 |    33572214 |        1
+ 2026-12-14 03:00:00+00 | wikidatawiki |  22504 | 22010 |       338 |       6459 |              314 |     4588846 |        1
+ 2026-12-14 03:00:00+00 | enwiki       |  13800 |  7485 |       272 |       4021 |             1534 |     1615530 |        1
+ 2026-12-14 03:00:00+00 | ptwiki       |   4584 |   675 |       200 |        172 |               70 |     1058419 |        1
+ 2026-12-14 03:00:00+00 | mgwiktionary |   3263 |     6 |       725 |       3263 |                1 |      140552 |        1
+(10 rows)
+
+   stage   | rule_id | count 
+-----------+---------+-------
+ validator | R008    |     3
+(1 row)
+
+              at               | source |    check_id    | severity |     subject      |    owner     |                     message                     
+-------------------------------+--------+----------------+----------+------------------+--------------+-------------------------------------------------
+ 2026-12-14 02:59:19.8954+00   | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: inf over limit 300
+ 2026-12-14 02:59:19.8954+00   | obskit | missing_values | page     | mart.wiki_hourly | platform-obs | missing_values mart.wiki_hourly: 1 over limit 0
+ 2026-12-14 03:05:19.938367+00 | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: 323.276 over limit 300
+(3 rows)
+
+ halt_id | contract | opened_at | reason | closed_at 
+---------+----------+-----------+--------+-----------
+(0 rows)
+
+  consumer_id  |     contract      | major |         last_seen_at          
+---------------+-------------------+-------+-------------------------------
+ lander        | wiki-recentchange |     1 | 2026-12-14 04:36:15.057608+00
+ translator-v2 | wiki-recentchange |     1 | 2026-12-14 04:37:03.068349+00
+ validator     | wiki-recentchange |     1 | 2026-12-14 04:37:03.273127+00
+(3 rows)
+
+== snapshot 5 (run window start 03:06:48Z)
+snapshot at 2026-12-14T05:07:00Z
+stream message counts (rabbitmqctl list_queues messages: a broker metric, approximate for streams; exact counts are in reconcile.txt):
+rc.dlq	stream	6
+rc.v2.clean	stream	237909
+rc.raw	stream	237883
+rc.clean	stream	237909
+  consumer_id  |  stream  | commits | first |  last  |  n_in  | n_out  | n_dlq |          last_commit          
+---------------+----------+---------+-------+--------+--------+--------+-------+-------------------------------
+ lander        | rc.clean |     120 |     0 | 236842 | 236843 | 236843 |     0 | 2026-12-14 05:06:25.659184+00
+ translator-v2 | rc.clean |    7125 |     0 | 237964 | 237965 | 237965 |     0 | 2026-12-14 05:07:01.421337+00
+ validator     | rc.raw   |    7130 |     0 | 237938 | 237939 | 237933 |     6 | 2026-12-14 05:07:01.233447+00
+(3 rows)
+
+  consumer_id  | first_offset | last_offset | n_in | n_out | n_dlq |         committed_at          
+---------------+--------------+-------------+------+-------+-------+-------------------------------
+ translator-v2 |       237944 |      237964 |   21 |    21 |     0 | 2026-12-14 05:07:01.421337+00
+ validator     |       237897 |      237938 |   42 |    42 |     0 | 2026-12-14 05:07:01.233447+00
+ translator-v2 |       237909 |      237943 |   35 |    35 |     0 | 2026-12-14 05:07:00.414782+00
+ validator     |       237883 |      237896 |   14 |    14 |     0 | 2026-12-14 05:07:00.220849+00
+ translator-v2 |       237862 |      237908 |   47 |    47 |     0 | 2026-12-14 05:06:59.41255+00
+(5 rows)
+
+  job   | value | case 
+--------+-------+------
+ hourly |   125 | 
+(1 row)
+
+ event_watermark_utc | landing_files | landed_rows 
+---------------------+---------------+-------------
+ 2026-12-14 05:06:24 |           125 |      236843
+(1 row)
+
+          hour          | final | wikis | events 
+------------------------+-------+-------+--------
+ 2026-12-14 02:00:00+00 | t     |    24 |    291
+ 2026-12-14 03:00:00+00 | t     |   196 | 113249
+ 2026-12-14 04:00:00+00 | f     |   179 | 112269
+ 2026-12-14 05:00:00+00 | f     |   103 |  11000
+(4 rows)
+
+          hour          |     wiki     | events | edits | new_pages | bot_events | distinct_editors | bytes_delta | revision 
+------------------------+--------------+--------+-------+-----------+------------+------------------+-------------+----------
+ 2026-12-14 02:00:00+00 | commonswiki  |     64 |    37 |         1 |         50 |               10 |       43694 |        1
+ 2026-12-14 02:00:00+00 | wikidatawiki |     63 |    60 |         2 |         26 |               18 |        8623 |        1
+ 2026-12-14 02:00:00+00 | enwiki       |     44 |    30 |         0 |         19 |               26 |         861 |        1
+ 2026-12-14 02:00:00+00 | arwiki       |     25 |     4 |         0 |         25 |                1 |         204 |        1
+ 2026-12-14 02:00:00+00 | zhwikisource |     16 |     0 |         4 |         16 |                1 |      567995 |        1
+ 2026-12-14 03:00:00+00 | commonswiki  |  42672 | 22768 |        90 |      27839 |              224 |    33572214 |        1
+ 2026-12-14 03:00:00+00 | wikidatawiki |  22504 | 22010 |       338 |       6459 |              314 |     4588846 |        1
+ 2026-12-14 03:00:00+00 | enwiki       |  13800 |  7485 |       272 |       4021 |             1534 |     1615530 |        1
+ 2026-12-14 03:00:00+00 | ptwiki       |   4584 |   675 |       200 |        172 |               70 |     1058419 |        1
+ 2026-12-14 03:00:00+00 | mgwiktionary |   3263 |     6 |       725 |       3263 |                1 |      140552 |        1
+(10 rows)
+
+   stage   | rule_id | count 
+-----------+---------+-------
+ validator | R008    |     6
+(1 row)
+
+              at               | source |    check_id    | severity |     subject      |    owner     |                     message                     
+-------------------------------+--------+----------------+----------+------------------+--------------+-------------------------------------------------
+ 2026-12-14 02:59:19.8954+00   | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: inf over limit 300
+ 2026-12-14 02:59:19.8954+00   | obskit | missing_values | page     | mart.wiki_hourly | platform-obs | missing_values mart.wiki_hourly: 1 over limit 0
+ 2026-12-14 03:05:19.938367+00 | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: 323.276 over limit 300
+(3 rows)
+
+ halt_id | contract | opened_at | reason | closed_at 
+---------+----------+-----------+--------+-----------
+(0 rows)
+
+  consumer_id  |     contract      | major |         last_seen_at          
+---------------+-------------------+-------+-------------------------------
+ lander        | wiki-recentchange |     1 | 2026-12-14 05:06:25.659184+00
+ translator-v2 | wiki-recentchange |     1 | 2026-12-14 05:07:01.421337+00
+ validator     | wiki-recentchange |     1 | 2026-12-14 05:07:01.233447+00
+(3 rows)
+
+note: the background snapshot chain reached its 2 h tool limit at about 05:09Z after snapshot 5; snapshot 6 was started separately.
+== snapshot 6, end of the 2 h 15 min run window (run window start 03:06:48Z)
+snapshot at 2026-12-14T05:22:00Z
+stream message counts (rabbitmqctl list_queues messages: a broker metric, approximate for streams; exact counts are in reconcile.txt):
+rc.dlq	stream	6
+rc.v2.clean	stream	265076
+rc.raw	stream	265050
+rc.clean	stream	265076
+  consumer_id  |  stream  | commits | first |  last  |  n_in  | n_out  | n_dlq |          last_commit          
+---------------+----------+---------+-------+--------+--------+--------+-------+-------------------------------
+ lander        | rc.clean |     135 |     0 | 264157 | 264158 | 264158 |     0 | 2026-12-14 05:21:29.570943+00
+ translator-v2 | rc.clean |    8016 |     0 | 265098 | 265099 | 265099 |     0 | 2026-12-14 05:22:02.07021+00
+ validator     | rc.raw   |    8021 |     0 | 265072 | 265073 | 265067 |     6 | 2026-12-14 05:22:01.968188+00
+(3 rows)
+
+  consumer_id  | first_offset | last_offset | n_in | n_out | n_dlq |         committed_at          
+---------------+--------------+-------------+------+-------+-------+-------------------------------
+ translator-v2 |       265076 |      265098 |   23 |    23 |     0 | 2026-12-14 05:22:02.07021+00
+ validator     |       265050 |      265072 |   23 |    23 |     0 | 2026-12-14 05:22:01.968188+00
+ translator-v2 |       265010 |      265075 |   66 |    66 |     0 | 2026-12-14 05:22:01.055905+00
+ validator     |       264984 |      265049 |   66 |    66 |     0 | 2026-12-14 05:22:00.958293+00
+ translator-v2 |       264979 |      265009 |   31 |    31 |     0 | 2026-12-14 05:22:00.042086+00
+(5 rows)
+
+  job   | value | case 
+--------+-------+------
+ hourly |   140 | 
+(1 row)
+
+ event_watermark_utc | landing_files | landed_rows 
+---------------------+---------------+-------------
+ 2026-12-14 05:21:28 |           140 |      264158
+(1 row)
+
+          hour          | final | wikis | events 
+------------------------+-------+-------+--------
+ 2026-12-14 02:00:00+00 | t     |    24 |    291
+ 2026-12-14 03:00:00+00 | t     |   196 | 113249
+ 2026-12-14 04:00:00+00 | t     |   179 | 112269
+ 2026-12-14 05:00:00+00 | f     |   140 |  38315
+(4 rows)
+
+          hour          |     wiki     | events | edits | new_pages | bot_events | distinct_editors | bytes_delta | revision 
+------------------------+--------------+--------+-------+-----------+------------+------------------+-------------+----------
+ 2026-12-14 02:00:00+00 | commonswiki  |     64 |    37 |         1 |         50 |               10 |       43694 |        1
+ 2026-12-14 02:00:00+00 | wikidatawiki |     63 |    60 |         2 |         26 |               18 |        8623 |        1
+ 2026-12-14 02:00:00+00 | enwiki       |     44 |    30 |         0 |         19 |               26 |         861 |        1
+ 2026-12-14 02:00:00+00 | arwiki       |     25 |     4 |         0 |         25 |                1 |         204 |        1
+ 2026-12-14 02:00:00+00 | zhwikisource |     16 |     0 |         4 |         16 |                1 |      567995 |        1
+ 2026-12-14 03:00:00+00 | commonswiki  |  42672 | 22768 |        90 |      27839 |              224 |    33572214 |        1
+ 2026-12-14 03:00:00+00 | wikidatawiki |  22504 | 22010 |       338 |       6459 |              314 |     4588846 |        1
+ 2026-12-14 03:00:00+00 | enwiki       |  13800 |  7485 |       272 |       4021 |             1534 |     1615530 |        1
+ 2026-12-14 03:00:00+00 | ptwiki       |   4584 |   675 |       200 |        172 |               70 |     1058419 |        1
+ 2026-12-14 03:00:00+00 | mgwiktionary |   3263 |     6 |       725 |       3263 |                1 |      140552 |        1
+ 2026-12-14 04:00:00+00 | commonswiki  |  42645 | 22471 |       123 |      29374 |              246 |    33396176 |        1
+ 2026-12-14 04:00:00+00 | wikidatawiki |  23953 | 23503 |       307 |       7192 |              313 |     5663116 |        1
+ 2026-12-14 04:00:00+00 | enwiki       |  14171 |  8206 |       225 |       4007 |             1417 |     1645835 |        1
+ 2026-12-14 04:00:00+00 | zhwiktionary |   4606 |     5 |       391 |       3773 |                3 |       69766 |        1
+ 2026-12-14 04:00:00+00 | mgwiktionary |   4127 |     7 |       914 |       4127 |                1 |      178059 |        1
+(15 rows)
+
+   stage   | rule_id | count 
+-----------+---------+-------
+ validator | R008    |     6
+(1 row)
+
+              at               | source |    check_id    | severity |     subject      |    owner     |                     message                     
+-------------------------------+--------+----------------+----------+------------------+--------------+-------------------------------------------------
+ 2026-12-14 02:59:19.8954+00   | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: inf over limit 300
+ 2026-12-14 02:59:19.8954+00   | obskit | missing_values | page     | mart.wiki_hourly | platform-obs | missing_values mart.wiki_hourly: 1 over limit 0
+ 2026-12-14 03:05:19.938367+00 | obskit | freshness      | page     | rc.clean         | platform-obs | freshness rc.clean: 323.276 over limit 300
+(3 rows)
+
+ halt_id | contract | opened_at | reason | closed_at 
+---------+----------+-----------+--------+-----------
+(0 rows)
+
+  consumer_id  |     contract      | major |         last_seen_at          
+---------------+-------------------+-------+-------------------------------
+ lander        | wiki-recentchange |     1 | 2026-12-14 05:21:29.570943+00
+ translator-v2 | wiki-recentchange |     1 | 2026-12-14 05:22:03.082971+00
+ validator     | wiki-recentchange |     1 | 2026-12-14 05:22:02.977194+00
+(3 rows)
+
+
+stop of host processes by PID file at 2026-12-14T05:30:11Z (kill -TERM <pid>):
+translate uv_pid=720899 child=720908 
+monitor uv_pid=716312 child=716315 
+translate: uv 720899 and child 720908 exited; monitor: uv 716312 exited, its child 716315 kept running and was stopped by its own PID; ps shows none of the four afterwards. Compose stack left up.
+dcg-hourly-1 Up 3 hours
+dcg-lander-1 Up 3 hours
+dcg-postgres Up 4 hours (healthy)
+dcg-producer-1 Up 3 hours
+dcg-rabbitmq Up 4 hours (healthy)
+dcg-registry Up 4 minutes (healthy)
+dcg-validator-1 Up 2 hours

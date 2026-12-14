@@ -1,0 +1,35 @@
+$ uv run python -c "
+import os
+from wikistream.rmq import Stream
+s = Stream(os.environ['RABBITMQ_URL'])
+for name in ['rc.clean', 'rc.v2.clean']:
+    tail = s.tail_offset(name)
+    n = majors = 0
+    for d in s.read_range(name, 0, tail):
+        n += 1
+        majors += d.headers.get('major') == 2
+    print(f'{name}: read offset 0..{tail} exclusive, {n} records, header major=2: {majors}')
+s.close()
+"; docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select consumer_id, sum(n_in) n_in, sum(n_out) n_out, sum(n_dlq) n_dlq, max(committed_at) from ops.stream_commit where consumer_id = 'translator-v2' group by 1"; docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select stage, rule_id, count(*) from ops.dlq_index where stage = 'translator' group by 1, 2"; grep -nE 'sunsetDate' contracts/wiki.recentchange/v1/contract.yaml -A1; uv run python -m wikistream sunset-check --contract wiki-recentchange; echo sunset_check_exit=$?; docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select at, source, check_id, severity, owner, left(message, 120) from ops.alert where source <> 'obskit' order by at desc limit 10"
+at: 2026-12-14T05:25:56Z
+rc.clean: read offset 0..275170 exclusive, 275170 records, header major=2: 0
+rc.v2.clean: read offset 0..276000 exclusive, 276000 records, header major=2: 276000
+  consumer_id  |  n_in  | n_out  | n_dlq |              max              
+---------------+--------+--------+-------+-------------------------------
+ translator-v2 | 276624 | 276624 |     0 | 2026-12-14 05:26:31.091744+00
+(1 row)
+
+ stage | rule_id | count 
+-------+---------+-------
+(0 rows)
+
+226:  - property: sunsetDate
+227-    value: "2027-03-14"
+sunset-check: 0 notices, sunset 2027-03-14, today 2026-12-14
+sunset_check_exit=0
+ at | source | check_id | severity | owner | left 
+----+--------+----------+----------+-------+------
+(0 rows)
+
+exit=0
+

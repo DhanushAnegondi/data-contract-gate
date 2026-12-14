@@ -1,0 +1,44 @@
+$ date -u +%FT%T.%3NZ; docker exec dcg-postgres psql -U dcg_admin -d dcg -Atc "select 'before: validator max last_offset', max(last_offset), max(committed_at) from ops.stream_commit where consumer_id = 'validator'"; make drill NAME=registry-outage; echo drill_exit=$?; date -u +%FT%T.%3NZ; docker inspect dcg-registry --format 'registry stopped(FinishedAt)={{.State.FinishedAt}} started={{.State.StartedAt}} health={{.State.Health.Status}}'; curl -sS -o /dev/null -w 'registry GET /subjects http=%{http_code}\n' http://127.0.0.1:8080/apis/ccompat/v7/subjects
+at: 2026-12-14T05:25:00Z
+2026-12-14T05:25:00.630Z
+before: validator max last_offset|272687|2026-12-14 05:25:00.711384+00
+uv run python scripts/drill.py registry-outage
+<repo>/scripts/drill.py:169: DeprecationWarning: BlockingConnection is deprecated and will be removed in Pika 2.0. Use Connection instead, which runs its own IOLoop on a background thread and provides a thread-safe blocking API that does not stall heartbeats on slow message processing. See https://pika.github.io/pika/latest/modules/adapters/thread_safe/
+  with contextlib.closing(pika.BlockingConnection(pika.URLParameters(AMQP))) as conn:
+drill registry-outage
+  warm-up: validator reads the schema from the registry: 10 [ok]
+  registry down: unreachable [ok]
+  validator on disk cache after outage: 500 [ok]
+  clean records: 510 [ok]
+register: <tmp-drill>/repo/contracts/wiki.recentchange/v1 has no committed versions on main
+  lookup of a new schema fails closed: RegistryUnavailable [ok]
+  register exits non-zero: 3 [ok]
+  registry back: 200 [ok]
+RESULT PASS
+drill_exit=0
+2026-12-14T05:25:37.047Z
+registry stopped(FinishedAt)=2026-12-14T05:25:16.530024806Z started=2026-12-14T05:25:19.741008401Z health=healthy
+registry GET /subjects http=200
+exit=0
+
+$ docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select consumer_id, count(*) commits, sum(n_in) n_in, sum(n_out) n_out, sum(n_dlq) n_dlq, min(committed_at), max(committed_at) from ops.stream_commit where committed_at between '2026-12-14T05:25:16.530024806Z' and '2026-12-14T05:25:19.741008401Z' group by 1 order by 1"; docker exec dcg-postgres psql -U dcg_admin -d dcg -c "select rule_id, count(*) from ops.dlq_index where failed_at between '2026-12-14T05:25:16.530024806Z' and '2026-12-14T05:25:19.741008401Z' group by 1"; docker compose ps --format '{{.Name}} {{.Status}}'
+at: 2026-12-14T05:25:37Z
+  consumer_id  | commits | n_in | n_out | n_dlq |              min              |              max              
+---------------+---------+------+-------+-------+-------------------------------+-------------------------------
+ translator-v2 |       4 |  152 |   152 |     0 | 2026-12-14 05:25:16.645126+00 | 2026-12-14 05:25:19.696244+00
+ validator     |       3 |  107 |   107 |     0 | 2026-12-14 05:25:17.396835+00 | 2026-12-14 05:25:19.426137+00
+(2 rows)
+
+ rule_id | count 
+---------+-------
+(0 rows)
+
+dcg-hourly-1 Up 2 hours
+dcg-lander-1 Up 2 hours
+dcg-postgres Up 4 hours (healthy)
+dcg-producer-1 Up 2 hours
+dcg-rabbitmq Up 4 hours (healthy)
+dcg-registry Up 18 seconds (healthy)
+dcg-validator-1 Up 2 hours
+exit=0
+

@@ -1,0 +1,38 @@
+$ echo 'replay-10k builds its own 10,000 R006 dead letters in a sandbox (break_the_stream with n=10000), so semantic-break is not rerun with a larger count'; time make drill NAME=replay-10k; echo drill_exit=$?
+at: 2026-12-14T05:26:04Z
+replay-10k builds its own 10,000 R006 dead letters in a sandbox (break_the_stream with n=10000), so semantic-break is not rerun with a larger count
+uv run python scripts/drill.py replay-10k
+{"event": "alert", "check_id": "maxViolationRate", "subject": "wiki-recentchange", "severity": "page", "owner": "wiki-ingest-oncall", "message": "breaker: 1477 of 1477 dead-lettered in 300 s", "dedup_key": "halt:wiki-recentchange:1"}
+<repo>/scripts/drill.py:169: DeprecationWarning: BlockingConnection is deprecated and will be removed in Pika 2.0. Use Connection instead, which runs its own IOLoop on a background thread and provides a thread-safe blocking API that does not stall heartbeats on slow message processing. See https://pika.github.io/pika/latest/modules/adapters/thread_safe/
+  with contextlib.closing(pika.BlockingConnection(pika.URLParameters(AMQP))) as conn:
+drill replay-10k
+  validator returns HALTED: 5 [ok]
+  open halt rows: 1 [ok]
+  offsets committed before the halt: 1477 [ok]
+  dlq rows with a rule other than R006: 0 [ok]
+  dlq index rows >= ms records processed: 1477 >= 1477 [ok]
+  committed offsets missing from rc.dlq: 0 [ok]
+  ms records in rc.clean: 0 [ok]
+reconcile [0, 1477): read 1477, clean 0, dlq 1477, missing [], both [], extra [], uncovered [], overlap [], ledger n_in 1477
+  reconcile over committed offsets: exit 0 [ok]
+resume: closed the halt on wiki-recentchange; offsets <= 9999 stay outside the breaker
+  resume closes the halt: 0 [ok]
+  backlog drains: 0 [ok]
+  dead letters held: 10000 [ok]
+replay R006: published 10000, still failing 0 []
+  replay: exit 0 [ok]
+  landed once: 10000 [ok]
+replay R006: published 0, still failing 0 []
+  replay again: exit 0 [ok]
+  second run lands 0: 10000 [ok]
+  triaged replayed: 10000 [ok]
+reconcile [0, 10000): read 10000, clean 0, dlq 10000, missing [], both [], extra [], uncovered [], overlap [], ledger n_in 10000
+  reconcile: exit 0 [ok]
+RESULT PASS
+
+real	0m29.215s
+user	0m8.886s
+sys	0m1.717s
+drill_exit=0
+exit=0
+
