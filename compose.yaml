@@ -19,7 +19,7 @@ x-app: &app
     SCHEMA_CACHE_DIR: /var/lib/dcg/schemas
     CONTRACTS_DIR: /app/contracts
     LANDING_DIR: /data/landing
-    DCG_EDITOR_SALT: ${DCG_EDITOR_SALT:-}
+    DCG_EDITOR_SALT: ${DCG_EDITOR_SALT:?set DCG_EDITOR_SALT in .env (see .env.example)}
     WIKI_UA: ${WIKI_UA:-data-contract-gate/0.1 (unset)}
     ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
   volumes:
@@ -62,7 +62,7 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
       timeout: 10s
       retries: 12

@@ -29,7 +29,7 @@ def expect(*rows):
 def test_every_project_check_is_discovered_with_its_severity():
     found = {c.id: (c.severity, c.kind) for c in discover(CHECKS)}
     assert found == {
-        "commit_gaps": ("error", "sql"),
+        "commit_overlaps": ("error", "sql"),
         "daily_stale": ("warn", "sql"),
         "dlq_untriaged_age": ("warn", "sql"),
         "hour_not_final": ("warn", "sql"),
@@ -162,26 +162,26 @@ def test_dlq_untriaged_age_flags_only_the_old_untriaged_key(pg):
     )
 
 
-GAPS = ("rule_id", "consumer_id", "stream", "first_offset", "expected_first_offset")
+OVERLAPS = ("consumer_id", "stream", "first_offset", "previous_last_offset")
 
 
-def test_commit_gaps_passes_per_consumer_and_stream(pg):
-    for first, last in [(0, 9), (10, 19), (20, 29)]:
+def test_commit_overlaps_passes_gaps_because_stream_offsets_are_sparse(pg):
+    for first, last in [(0, 9), (12, 19), (20, 29)]:
         s.commit(pg, "lander", "rc.clean", first, last)
     for first, last in [(0, 4), (5, 9)]:
         s.commit(pg, "validator", "rc.raw", first, last)
     s.commit(pg, "validator", "rc.v2", 100, 104)
-    assert violations(pg, "commit_gaps.error.sql", *GAPS) == []
+    assert violations(pg, "commit_overlaps.error.sql", *OVERLAPS) == []
 
 
-def test_commit_gaps_flags_a_gap_and_an_overlap(pg):
+def test_commit_overlaps_flags_a_commit_starting_at_or_before_the_previous_end(pg):
     s.commit(pg, "lander", "rc.clean", 0, 9)
-    s.commit(pg, "lander", "rc.clean", 12, 19)
+    s.commit(pg, "lander", "rc.clean", 9, 19)
     s.commit(pg, "validator", "rc.raw", 0, 9)
     s.commit(pg, "validator", "rc.raw", 8, 15)
-    assert violations(pg, "commit_gaps.error.sql", *GAPS) == expect(
-        ("offset_gap", "lander", "rc.clean", 12, 10),
-        ("offset_overlap", "validator", "rc.raw", 8, 10),
+    assert violations(pg, "commit_overlaps.error.sql", *OVERLAPS) == expect(
+        ("lander", "rc.clean", 9, 9),
+        ("validator", "rc.raw", 8, 9),
     )
 
 
