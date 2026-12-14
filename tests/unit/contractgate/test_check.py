@@ -250,3 +250,29 @@ def test_history_follows_a_renamed_schema_file(repo, tmp_path):
     code, out = run(repo, base, head, tmp_path)
     assert code == 1
     assert "REG" in checks(out)
+
+
+def with_extra(body):
+    files = proto_files(PROTO_AB, PROPS_AB, ["a"])
+    return {
+        **files,
+        "extra.proto": f'syntax = "proto3";\npackage m12;\nmessage Extra {{\n{body}}}\n',
+    }
+
+
+def test_deleting_a_sibling_proto_field_is_breaking(repo, tmp_path):
+    commit_dir(repo, "contracts/p/v1", with_extra(""))
+    base = commit_dir(repo, "contracts/p/v1", with_extra("  int32 y = 2;\n"))
+    code, out = run(repo, base, pr(repo, "contracts/p/v1", with_extra("")), tmp_path)
+    assert code == 1
+    assert checks(out) == {"BUF"}
+
+
+def test_buf_checks_every_prior_revision_of_the_dir(repo, tmp_path):
+    commit_dir(repo, "contracts/p/v1", with_extra("  int32 y = 2;\n"))
+    commit_dir(repo, "contracts/p/v1", with_extra(""))
+    base = commit_dir(repo, "contracts/p/v1", with_extra("  int32 x = 3;\n"))
+    head = pr(repo, "contracts/p/v1", with_extra("  int32 x = 3;\n  string y = 2;\n"))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert checks(out) == {"BUF"}

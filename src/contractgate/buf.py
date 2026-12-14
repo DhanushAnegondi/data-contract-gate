@@ -3,7 +3,8 @@ import re
 import subprocess
 from pathlib import Path
 
-from contractgate.report import Finding, GateInfraError, PriorVersion
+from contractgate.history import DirRevision
+from contractgate.report import Finding, GateInfraError
 
 BUF = ["npx", "-y", "@bufbuild/buf@1.76.0"]
 BUF_FOUND_BREAKING = 100
@@ -24,12 +25,12 @@ BUF_CONFIG = json.dumps(
 FIELD_NAME = re.compile(r'with name "(\w+)"')
 
 
-def buf_breaking(
-    repo: Path, contract_dir: Path, prior: list[PriorVersion], head_dir: Path
-) -> list[Finding]:
+def buf_breaking(repo: Path, revisions: list[DirRevision], head_dir: Path) -> list[Finding]:
     out = []
-    for version in prior:
-        against = f"{repo.resolve()}/.git#ref={version.sha},subdir={contract_dir.as_posix()}"
+    for version in revisions:
+        against = (
+            f"{repo.resolve()}/.git#ref={version.sha},subdir={version.contract_dir.as_posix()}"
+        )
         done = subprocess.run(
             [
                 *BUF,

@@ -207,7 +207,8 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     with _step(steps, "format"):
         fmt = schema_format(contract)
     with _step(steps, "history"):
-        prior = subject_history(repo, base, props["registrySubject"]).versions
+        history = subject_history(repo, base, props["registrySubject"])
+    prior = history.versions
     new = PriorVersion(len(prior) + 1, head, (head_dir / props["schemaFile"]).read_text(), contract)
     mode = custom(prior[-1].contract)["compatibility"] if prior else props["compatibility"]
     findings: list[Finding] = []
@@ -223,7 +224,7 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
             ]
     if prior and fmt == "protobuf":
         with _step(steps, "BUF"):
-            findings += buf_breaking(repo, contract_dir, prior, head_dir)
+            findings += buf_breaking(repo, history.dir_revisions, head_dir)
     base_consumers = yaml.safe_load(blob(repo, base, contract_dir / "consumers.yaml") or "{}") or {}
     with _step(steps, "semantic"):
         seen: set[tuple] = set()
