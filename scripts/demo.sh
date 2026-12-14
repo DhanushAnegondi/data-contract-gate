@@ -88,7 +88,9 @@ echo "== 2. live counts from the validator commit table (rc.raw in, rc.clean out
 
 echo "== 3. reconcile the newest 20,000 rc.raw offsets (inside the app image)"
 B=$("${PSQL[@]}" -Atc "select max(last_offset) + 1 from ops.stream_commit where consumer_id = 'validator'")
-docker compose --progress quiet --profile app run --rm --no-deps -T validator python -m wikistream reconcile --from $((B - 20000)) --to "$B"
+[ -n "$B" ] || { echo "no validator commits yet: start the stack with make run and wait a minute"; exit 2; }
+A=$(( B > 20000 ? B - 20000 : 0 ))
+docker compose --progress quiet --profile app run --rm --no-deps -T validator python -m wikistream reconcile --from "$A" --to "$B"
 echo "reconcile exit=0"
 
 echo "== 4. newest final hour in mart.wiki_hourly: top 5 wikis"

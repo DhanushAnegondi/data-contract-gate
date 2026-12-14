@@ -96,9 +96,12 @@ jobs:
         id: gate
         env:
           BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          # PR: the target branch. Push to main: the first parent, the main before this merge.
+          # PR: the target branch. Push: the main before the push, so every pushed commit is
+          # checked; the first parent if that commit is unknown (new branch, force push).
           base=${BASE_REF:+origin/$BASE_REF}
+          if [ -z "$base" ] && git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null; then base=$BEFORE; fi
           mkdir -p "$OUT"
           code=0
           uv run python -m contractgate check --repo . --base "${base:-HEAD^1}" --head HEAD --out "$OUT" || code=$?
@@ -138,6 +141,9 @@ jobs:
         env:
           CODE: ${{ steps.gate.outputs.code }}
         run: exit "${CODE:-3}"
+      # Regression guard for the gate itself: every labeled case must still be classified right.
+      - run: uv run python -m contractgate catalog tests/catalog/cases --out "$OUT/catalog"
+      - run: uv run python -m contractgate catalog tests/catalog/heldback --out "$OUT/heldback"
 
   ci-gate:
     # The one required status check: a skipped or cancelled job cannot pass it.
