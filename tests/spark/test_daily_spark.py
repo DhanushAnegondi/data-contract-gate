@@ -40,7 +40,7 @@ def rows(items):
 
 @pytest.fixture(scope="module")
 def daily():
-    root = ROOT / "data/landing" / f"m14_spark_{uuid.uuid4().hex[:8]}"
+    root = ROOT / "data/landing" / f"t_spark_{uuid.uuid4().hex[:8]}"
     root.mkdir(parents=True)
     files = []
     for n, items in enumerate([F1, F2, F3, F4, GEN, GEN_DUPS]):

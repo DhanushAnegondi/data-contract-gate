@@ -16,7 +16,7 @@ REL = "contracts/wiki.recentchange/v1"
 def run(repo, base, head, tmp_path):
     out = tmp_path / f"out-{uuid.uuid4().hex[:6]}"
     argv = ["--repo", str(repo), "--base", base, "--head", head, "--out", str(out)]
-    code = main([*argv, "--subject-prefix", f"m12-{uuid.uuid4().hex[:8]}-"])
+    code = main([*argv, "--subject-prefix", f"t-{uuid.uuid4().hex[:8]}-"])
     return code, out
 
 
@@ -148,13 +148,13 @@ def test_new_contract_dir_is_a_bootstrap(repo, tmp_path):
 
 def test_three_version_trap_through_check(repo, tmp_path):
     a = {"name": "a", "type": "int"}
-    commit_dir(repo, "contracts/m/v1", mini_files("m12-x", [a]))
+    commit_dir(repo, "contracts/m/v1", mini_files("t-x", [a]))
     base = commit_dir(
         repo,
         "contracts/m/v1",
-        mini_files("m12-x", [a, {"name": "b", "type": "string", "default": "x"}]),
+        mini_files("t-x", [a, {"name": "b", "type": "string", "default": "x"}]),
     )
-    head = pr(repo, "contracts/m/v1", mini_files("m12-x", [a, {"name": "b", "type": "string"}]))
+    head = pr(repo, "contracts/m/v1", mini_files("t-x", [a, {"name": "b", "type": "string"}]))
     code, out = run(repo, base, head, tmp_path)
     assert code == 1
     assert {f["check"] for f in read(out)["findings"]} == {"REG", "RES", "S04"}
@@ -182,7 +182,7 @@ def test_proto_delete_with_reserved_passes(repo, tmp_path):
 
 
 def test_deleting_a_contract_dir_is_lint(repo, tmp_path):
-    commit_dir(repo, "contracts/other/v1", mini_files("m12-keep", [{"name": "a", "type": "int"}]))
+    commit_dir(repo, "contracts/other/v1", mini_files("t-keep", [{"name": "a", "type": "int"}]))
     base = commit_dir(repo, REL, v1_files())
     git(repo, "checkout", "-q", "-b", "pr-delete")
     git(repo, "rm", "-rq", REL)
@@ -202,28 +202,28 @@ def checks(out):
 
 def test_type_change_in_a_dir_with_a_space_is_breaking(repo, tmp_path):
     rel = "contracts/my contract/v1"
-    base = commit_dir(repo, rel, mini_files("m12-space", [A_INT]))
-    code, out = run(repo, base, pr(repo, rel, mini_files("m12-space", [A_STRING])), tmp_path)
+    base = commit_dir(repo, rel, mini_files("t-space", [A_INT]))
+    code, out = run(repo, base, pr(repo, rel, mini_files("t-space", [A_STRING])), tmp_path)
     assert code == 1
     assert "REG" in checks(out)
 
 
 def test_two_dirs_declaring_one_subject_is_lint(repo, tmp_path):
-    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-dup", [A_INT]))
+    base = commit_dir(repo, "contracts/m/v1", mini_files("t-dup", [A_INT]))
     code, out = run(
-        repo, base, pr(repo, "contracts/n/v1", mini_files("m12-dup", [A_STRING])), tmp_path
+        repo, base, pr(repo, "contracts/n/v1", mini_files("t-dup", [A_STRING])), tmp_path
     )
     assert code == 2
     assert checks(out) == {"L14"}
 
 
 def test_new_dir_reusing_a_retired_subject_gets_its_history(repo, tmp_path):
-    commit_dir(repo, "contracts/m/v1", mini_files("m12-reuse", [A_INT]))
+    commit_dir(repo, "contracts/m/v1", mini_files("t-reuse", [A_INT]))
     git(repo, "rm", "-rq", "contracts/m")
     git(repo, "commit", "-qm", "retire")
     base = git(repo, "rev-parse", "HEAD")
     code, out = run(
-        repo, base, pr(repo, "contracts/n/v1", mini_files("m12-reuse", [A_STRING])), tmp_path
+        repo, base, pr(repo, "contracts/n/v1", mini_files("t-reuse", [A_STRING])), tmp_path
     )
     assert code == 1
     assert "REG" in checks(out)
@@ -242,13 +242,11 @@ def renamed(files, schema_file):
 
 def test_history_follows_a_renamed_schema_file(repo, tmp_path):
     rel = "contracts/m/v1"
-    commit_dir(repo, rel, mini_files("m12-ren", [A_INT]))
-    commit_dir(
-        repo, rel, mini_files("m12-ren", [A_INT, {"name": "f", "type": "int", "default": 0}])
-    )
-    base = commit_dir(repo, rel, renamed(mini_files("m12-ren", [A_INT]), "renamed.avsc"))
+    commit_dir(repo, rel, mini_files("t-ren", [A_INT]))
+    commit_dir(repo, rel, mini_files("t-ren", [A_INT, {"name": "f", "type": "int", "default": 0}]))
+    base = commit_dir(repo, rel, renamed(mini_files("t-ren", [A_INT]), "renamed.avsc"))
     f_string = {"name": "f", "type": "string", "default": ""}
-    head = pr(repo, rel, renamed(mini_files("m12-ren", [A_INT, f_string]), "renamed.avsc"))
+    head = pr(repo, rel, renamed(mini_files("t-ren", [A_INT, f_string]), "renamed.avsc"))
     code, out = run(repo, base, head, tmp_path)
     assert code == 1
     assert "REG" in checks(out)
@@ -258,7 +256,7 @@ def with_extra(body):
     files = proto_files(PROTO_AB, PROPS_AB, ["a"])
     return {
         **files,
-        "extra.proto": f'syntax = "proto3";\npackage m12;\nmessage Extra {{\n{body}}}\n',
+        "extra.proto": f'syntax = "proto3";\npackage t;\nmessage Extra {{\n{body}}}\n',
     }
 
 
@@ -293,9 +291,9 @@ def readers_file(files):
 def test_removed_field_read_through_a_named_consumers_file_is_s06(repo, tmp_path):
     f = {"name": "f", "type": "int", "default": 0}
     base = commit_dir(
-        repo, "contracts/m/v1", readers_file(mini_files("m12-cf", [A_INT, f], readers=["a", "f"]))
+        repo, "contracts/m/v1", readers_file(mini_files("t-cf", [A_INT, f], readers=["a", "f"]))
     )
-    head = pr(repo, "contracts/m/v1", readers_file(mini_files("m12-cf", [A_INT], readers=["a"])))
+    head = pr(repo, "contracts/m/v1", readers_file(mini_files("t-cf", [A_INT], readers=["a"])))
     code, out = run(repo, base, head, tmp_path)
     assert code == 1
     assert checks(out) == {"S06"}
@@ -336,8 +334,8 @@ def moved(repo, old_rel, new_rel, files):
 @pytest.mark.parametrize("renames", ["true", "false"])
 def test_moving_a_dir_to_a_new_subject_is_lint(repo, tmp_path, renames):
     git(repo, "config", "diff.renames", renames)
-    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvA", [A_INT]))
-    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mvB", [A_STRING]))
+    base = commit_dir(repo, "contracts/m/v1", mini_files("t-mvA", [A_INT]))
+    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("t-mvB", [A_STRING]))
     code, out = run(repo, base, head, tmp_path)
     assert code == 2
     assert checks(out) == {"L15"}
@@ -346,8 +344,8 @@ def test_moving_a_dir_to_a_new_subject_is_lint(repo, tmp_path, renames):
 @pytest.mark.parametrize("renames", ["true", "false"])
 def test_clean_move_of_an_unchanged_contract_passes(repo, tmp_path, renames):
     git(repo, "config", "diff.renames", renames)
-    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mv", [A_INT]))
-    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mv", [A_INT]))
+    base = commit_dir(repo, "contracts/m/v1", mini_files("t-mv", [A_INT]))
+    head = moved(repo, "contracts/m", "contracts/m-new/v1", mini_files("t-mv", [A_INT]))
     code, out = run(repo, base, head, tmp_path)
     assert (code, read(out)["findings"]) == (0, [])
 
@@ -373,10 +371,8 @@ def sunset(files, when, migrated):
 def test_removing_a_subject_needs_its_sunset_and_migrated_readers(
     repo, tmp_path, when, migrated, expected
 ):
-    commit_dir(repo, "contracts/keep/v1", mini_files("m12-keep", [A_INT]))
-    base = commit_dir(
-        repo, "contracts/m/v1", sunset(mini_files("m12-sun", [A_INT]), when, migrated)
-    )
+    commit_dir(repo, "contracts/keep/v1", mini_files("t-keep", [A_INT]))
+    base = commit_dir(repo, "contracts/m/v1", sunset(mini_files("t-sun", [A_INT]), when, migrated))
     git(repo, "checkout", "-q", "-b", "pr-retire")
     git(repo, "rm", "-rq", "contracts/m")
     git(repo, "commit", "-qm", "retire")
@@ -387,9 +383,9 @@ def test_removing_a_subject_needs_its_sunset_and_migrated_readers(
 
 def test_moved_dir_keeps_its_base_readers_for_s06(repo, tmp_path):
     f = {"name": "f", "type": "int", "default": 0}
-    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvc", [A_INT, f], readers=["a", "f"]))
+    base = commit_dir(repo, "contracts/m/v1", mini_files("t-mvc", [A_INT, f], readers=["a", "f"]))
     head = moved(
-        repo, "contracts/m", "contracts/m-new/v1", mini_files("m12-mvc", [A_INT], readers=["a"])
+        repo, "contracts/m", "contracts/m-new/v1", mini_files("t-mvc", [A_INT], readers=["a"])
     )
     code, out = run(repo, base, head, tmp_path)
     assert code == 1
@@ -401,10 +397,10 @@ def test_moved_dir_keeps_its_base_readers_for_s06(repo, tmp_path):
     "broken", ["customProperties: [\n", "- not a mapping\n", "customProperties: [oops]\n"]
 )
 def test_unparsable_old_contract_is_skipped_with_an_info_note(repo, tmp_path, broken):
-    commit_dir(repo, "contracts/m/v1", mini_files("m12-ok", [A_INT]))
+    commit_dir(repo, "contracts/m/v1", mini_files("t-ok", [A_INT]))
     bad = commit_dir(repo, "contracts/x/v1", {"contract.yaml": broken})
-    base = commit_dir(repo, "contracts/x/v1", mini_files("m12-fixed", [A_INT]))
-    files = mini_files("m12-ok", [A_INT])
+    base = commit_dir(repo, "contracts/x/v1", mini_files("t-fixed", [A_INT]))
+    files = mini_files("t-ok", [A_INT])
     head = pr(repo, "contracts/m/v1", {**files, "schema.avsc": files["schema.avsc"] + "\n"})
     code, out = run(repo, base, head, tmp_path)
     assert code == 0
@@ -415,7 +411,7 @@ def test_unparsable_old_contract_is_skipped_with_an_info_note(repo, tmp_path, br
 
 
 def test_declared_subject_without_a_readable_base_schema_is_a_bootstrap(repo, tmp_path):
-    files = mini_files("m12-noschema", [A_INT])
+    files = mini_files("t-noschema", [A_INT])
     base = commit_dir(
         repo, "contracts/m/v1", {k: v for k, v in files.items() if k != "schema.avsc"}
     )
@@ -444,17 +440,17 @@ def reshaped(files, contract_id=None, extra_reader=False, purpose=None):
 
 
 def test_moved_dir_keeps_its_identity_check(repo, tmp_path):
-    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-mvid", [A_INT]))
-    files = reshaped(mini_files("m12-mvid", [A_INT]), contract_id="m12-other")
+    base = commit_dir(repo, "contracts/m/v1", mini_files("t-mvid", [A_INT]))
+    files = reshaped(mini_files("t-mvid", [A_INT]), contract_id="t-other")
     code, out = run(repo, base, moved(repo, "contracts/m", "contracts/m-new/v1", files), tmp_path)
     assert (code, checks(out)) == (2, {"L11"})
 
 
 def test_moved_dir_keeps_its_consumer_drop_check(repo, tmp_path):
     base = commit_dir(
-        repo, "contracts/m/v1", reshaped(mini_files("m12-mvdrop", [A_INT]), extra_reader=True)
+        repo, "contracts/m/v1", reshaped(mini_files("t-mvdrop", [A_INT]), extra_reader=True)
     )
-    files = reshaped(mini_files("m12-mvdrop", [A_INT]), purpose="reworded")
+    files = reshaped(mini_files("t-mvdrop", [A_INT]), purpose="reworded")
     code, out = run(repo, base, moved(repo, "contracts/m", "contracts/m-new/v1", files), tmp_path)
     assert (code, checks(out)) == (2, {"L12"})
 
@@ -465,8 +461,8 @@ def test_moved_dir_keeps_its_consumer_drop_check(repo, tmp_path):
     ids=["consumers-not-a-mapping", "contract-does-not-parse"],
 )
 def test_removing_an_invalid_base_contract_is_an_info_note(repo, tmp_path, name, text):
-    commit_dir(repo, "contracts/keep/v1", mini_files("m12-keep", [A_INT]))
-    base = commit_dir(repo, "contracts/x/v1", {**mini_files("m12-bad", [A_INT]), name: text})
+    commit_dir(repo, "contracts/keep/v1", mini_files("t-keep", [A_INT]))
+    base = commit_dir(repo, "contracts/x/v1", {**mini_files("t-bad", [A_INT]), name: text})
     git(repo, "checkout", "-q", "-b", "pr-remove-bad")
     git(repo, "rm", "-rq", "contracts/x")
     git(repo, "commit", "-qm", "remove")

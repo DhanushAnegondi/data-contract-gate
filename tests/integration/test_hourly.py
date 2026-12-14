@@ -34,7 +34,7 @@ class Crash(Exception): ...
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    db = f"m14_{uuid.uuid4().hex[:8]}"
+    db = f"t_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(ADMIN, autocommit=True) as c:
         c.execute(sql.SQL("create database {}").format(sql.Identifier(db)))
     dsn = ADMIN.rsplit("/", 1)[0] + "/" + db

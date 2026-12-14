@@ -54,7 +54,7 @@ VS_HOURLY = (
 @pytest.fixture
 def env(monkeypatch):
     tag = uuid.uuid4().hex[:8]
-    db = f"m14_{tag}"
+    db = f"t_{tag}"
     with psycopg.connect(ADMIN, autocommit=True) as c:
         c.execute(sql.SQL("create database {}").format(sql.Identifier(db)))
     dsn = ADMIN.rsplit("/", 1)[0] + "/" + db
@@ -63,7 +63,7 @@ def env(monkeypatch):
         for migration in MIGRATIONS:
             c.execute(migration)
     monkeypatch.setenv("PG_DSN", dsn)
-    root = ROOT / "data/landing" / f"m14_{tag}"
+    root = ROOT / "data/landing" / f"t_{tag}"
     monkeypatch.setenv("LANDING_DIR", str(root))
     ctx = lander.Context("rc.clean", CACHE, READER, root, SALT.encode())
     with psycopg.connect(dsn, autocommit=True) as conn:

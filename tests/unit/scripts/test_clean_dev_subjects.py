@@ -8,5 +8,5 @@ def test_stale_lists_every_subject_the_contracts_do_not_declare(tmp_path):
         (folder / "contract.yaml").write_text(
             f"customProperties:\n  - property: registrySubject\n    value: {subject}\n"
         )
-    live = ["m13-x.v1", "wiki.a.v1", "wiki.a.v2", "drill-1.raw", "wiki.a.v3"]
-    assert c.stale(live, tmp_path) == ["m13-x.v1", "drill-1.raw", "wiki.a.v3"]
+    live = ["t-x.v1", "wiki.a.v1", "wiki.a.v2", "drill-1.raw", "wiki.a.v3"]
+    assert c.stale(live, tmp_path) == ["t-x.v1", "drill-1.raw", "wiki.a.v3"]
