@@ -1,8 +1,0 @@
-drill proto-number-reuse
-contractgate check: breaking, 5 findings, exit 1
-contractgate check: pass, 0 findings, exit 0
-  change: field number 12 (string edit_note) reused as int32 edit_count
-  findings: BUF
-  number reused: exit 1 via buf: 1 [ok]
-  with reserved and a new number: exit 0: 0 [] [ok]
-RESULT PASS

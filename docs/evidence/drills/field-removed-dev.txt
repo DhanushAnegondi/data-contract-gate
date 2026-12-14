@@ -1,7 +1,0 @@
-drill field-removed
-contractgate check: breaking, 3 findings, exit 1
-  change: head drops field bot (no default) from contract and Avro schema
-  check exit: 1 [ok]
-  findings: REG,RES,S06
-  consumers named: freshness-monitor,hourly-aggregate,lander,spark-daily,translator-v2,wiki-trends-dashboard [ok]
-RESULT PASS
