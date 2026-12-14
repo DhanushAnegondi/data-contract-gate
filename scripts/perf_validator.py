@@ -53,7 +53,9 @@ def run_once(n: int, bad_every: int, profile_to: Path | None) -> dict:
                 profiler.dump_stats(profile_to)
             validate_s = time.perf_counter() - t
             clean, dlq = drill.count(sb, sb.clean), drill.count(sb, sb.dlq)
-            rules = drill.rows(sb, "select rule_id, count(*) from ops.dlq_index group by 1")
+            rules = drill.rows(
+                sb, "select rule_id, count(*) from ops.dlq_index group by 1 order by 1"
+            )
         finally:
             drop_subject(sb.subject)
     return {
