@@ -1,7 +1,10 @@
 # data-contract-gate
 
+[![ci](https://github.com/DhanushAnegondi/data-contract-gate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DhanushAnegondi/data-contract-gate/actions/workflows/ci.yml)
+
 A data contract says what a dataset looks like and what its owner promises. This project enforces one contract at two
-points. In CI, a gate checks proposed contract changes and fails the check when it finds a breaking change. At run time,
+points. In CI, a gate checks each proposed contract change, and a breaking change fails the required check on `main`
+([PR #1](https://github.com/DhanushAnegondi/data-contract-gate/pull/1)). At run time,
 the producer puts Wikimedia `recentchange` events in `rc.raw`. The validator checks that stream against the contract and
 sends rejected records to a dead-letter stream for inspection. Clean records land as Parquet files and become hourly and
 daily marts in Postgres: tables of counts per wiki and period. The stack is RabbitMQ 4 streams, Apicurio Registry 3,
@@ -58,6 +61,12 @@ catalog or a synthetic benchmark. Each row links to its capture or report ([inde
 ## Demo
 
 ![Terminal replay of scripts/demo.sh: a breaking change blocked with gate exit 1 and six consumers named, a fixed change passing with exit 0; validator counts; reconcile over the newest 20,000 offsets with 0 missing; the top 5 wikis of the 04:00 UTC hour; dqkit with 7 passing checks and exit 0; obskit with 0 open alerts; DEMO OK](docs/demo/demo.gif)
+
+The same gate on a real pull request: [PR #1](https://github.com/DhanushAnegondi/data-contract-gate/pull/1) adds `server_name` to the v1 contract as a required field
+with no default. Old records have no `server_name`, so the gate fails with REG and RES and comments on the PR
+([run](https://github.com/DhanushAnegondi/data-contract-gate/actions/runs/49334856443)). The unit tests fail too, because the producer does not fill the field. The second
+commit makes the field optional with a null default. The gate then passes, the comment updates to `pass (exit 0)`, and
+every check is green ([run](https://github.com/DhanushAnegondi/data-contract-gate/actions/runs/49335310845)). The PR stays open as a demo.
 
 The GIF replays the saved run [transcript.md](docs/demo/transcript.md) (2026-12-14, revision `bfee720`). Its timing is
 re-timed so each step can be read; the real run took 6 s. Nothing was re-run to make the GIF. Renderer:
@@ -242,6 +251,8 @@ The probes that fixed the tool facts before design are in [tool-probes.md](docs/
   - Lint does not compare ODCS and Avro logical types. Rule S03 compares logical types against earlier versions for
     fields present in both versions.
   - Protobuf checks run a pinned Buf through `npx`. Make the package available locally, or let `npx` download it.
+  - Lint does not catch a duplicate Avro field name. The registry rejects the schema with HTTP 422, and the gate
+    reports exit 3 (infrastructure) instead of exit 2 (lint).
 - **The held-back catalog is 12 cases, of which 11 are unseen.** One case repeats a change the gate was tested on. The
   60 development cases show coverage, not generalization. The scores cover these named cases only
   ([catalog README](docs/evidence/catalog/README.md)).
@@ -287,8 +298,10 @@ checkout. In another clone the folder is empty, so the `landing_files_exist` che
 `integration` starts Postgres, RabbitMQ and Apicurio with Compose and runs `pytest tests/integration -m integration`
 without `test_daily.py` (Spark); the perf test skips because `RUN_PERF` is unset. `gate` checks the contract against a
 temporary registry, writes the report to the job summary, comments on same-repository pull requests and runs the
-optional explain step. `ci-gate` fails unless the other three jobs succeeded. Actions are pinned to commit SHAs. No CI
-run is linked here.
+optional explain step. `gate` does not wait for `check`, so a contract PR gets its verdict even when unit tests fail.
+`ci-gate` fails unless the other three jobs succeeded, and it is the required status check on `main`. Actions are
+pinned to commit SHAs. Latest runs: [main](https://github.com/DhanushAnegondi/data-contract-gate/actions/runs/49334816513),
+[PR #1 blocked](https://github.com/DhanushAnegondi/data-contract-gate/actions/runs/49334856443), [PR #1 fixed](https://github.com/DhanushAnegondi/data-contract-gate/actions/runs/49335310845).
 
 ## Repository layout
 
