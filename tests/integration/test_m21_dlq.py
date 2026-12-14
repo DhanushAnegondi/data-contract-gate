@@ -28,10 +28,7 @@ def lines_with_every_tenth_in_ms():
     return lines
 
 
-def test_a_kill_between_publish_and_commit_leaves_every_offset_in_clean_or_dlq_exactly_once(
-    env,
-    monkeypatch,  # noqa: F811
-):
+def test_kill_before_commit_leaves_each_offset_in_clean_or_dlq_once(env, monkeypatch):  # noqa: F811
     produce(env, lines_with_every_tenth_in_ms())
     real_commit = validator._commit
 
