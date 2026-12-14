@@ -55,6 +55,6 @@ perf:
 	uv run python scripts/perf_validator.py --n $(N) --bad-every $(BAD_EVERY) --runs $(RUNS)
 
 demo:
-	@echo "demo: not built"
+	bash scripts/demo.sh
 
 .PHONY: up run down ps logs migrate check test-int register clean-dev-subjects daily drill perf demo

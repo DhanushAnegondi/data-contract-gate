@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>data-contract-gate: one Wikimedia edit from SSE JSON to a mart row</title><style>
+:root { --bg:#fff; --fg:#1b1f24; --muted:#57606a; --line:#d0d7de; --card:#f6f8fa; --accent:#0969da;
+  --on:#ddf4ff; --on-line:#0969da; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --line:#30363d; --card:#161b22; --accent:#58a6ff; --on:#10284a; --on-line:#58a6ff; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1;
+  --line:#30363d; --card:#161b22; --accent:#58a6ff; --on:#10284a; --on-line:#58a6ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+  font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:60rem; margin:0 auto; padding:1.25rem 1rem 3rem; }
+h1 { font-size:1.4rem; margin:0 0 .25rem; }
+.intro { color:var(--muted); margin:0 0 1rem; }
+#flow { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:1rem 0; }
+.node { border:2px solid var(--line); border-radius:8px; padding:.35rem .75rem;
+  background:var(--card);
+  color:var(--muted); transition:background .15s,border-color .15s; }
+.node.on { background:var(--on); border-color:var(--on-line); color:var(--fg); font-weight:600; }
+.arrow { color:var(--muted); }
+#stage { background:var(--card); border:1px solid var(--line); border-radius:8px;
+  padding:1rem 1.25rem; }
+#step-title { margin:0 0 .25rem; font-size:1.15rem; }
+#text { margin:0 0 .75rem; }
+pre { font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; background:var(--bg);
+  border:1px solid var(--line); border-radius:6px; padding:.6rem .75rem; margin:.5rem 0;
+  white-space:pre-wrap; overflow-wrap:anywhere; }
+#panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:.6rem;
+  margin-top:.75rem; }
+.panel { background:var(--bg); border:1px solid var(--line); border-radius:6px;
+  padding:.5rem .7rem; }
+.panel b { display:block; color:var(--muted); font-size:12px; text-transform:uppercase;
+  letter-spacing:.04em; }
+.panel span { font:13px ui-monospace,Consolas,monospace; overflow-wrap:anywhere; }
+#controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:1rem; }
+button { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line);
+  border-radius:6px; padding:.3rem .9rem; cursor:pointer; }
+button:hover { border-color:var(--accent); }
+button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#counter { color:var(--muted); margin-left:auto; font-variant-numeric:tabular-nums; }
+</style></head><body><main><h1>data-contract-gate: one Wikimedia edit from SSE JSON to a mart row</h1><p class="intro">Every value is copied from docs/figures/record-journey.json. The edit is a fixture; the producer time in that file is an assumption it states. The editor salt is a test value.</p><div id="flow"></div><div id="stage"><h2 id="step-title"></h2><p id="text"></p><pre id="code"></pre><div id="panels"></div><div id="controls"><button id="back">Back</button><button id="next">Next</button><button id="play">Play</button><button id="reset">Reset</button><span id="counter"></span></div></div></main><script type="application/json" id="spec">{"nodes": [{"id": "sse", "label": "SSE JSON"}, {"id": "avro", "label": "Avro wire (id 882)"}, {"id": "validator", "label": "Validator R001-R010"}, {"id": "parquet", "label": "Parquet row"}, {"id": "mart", "label": "mart.wiki_hourly"}], "title": "data-contract-gate: one Wikimedia edit from SSE JSON to a mart row", "intro": "Every value is copied from docs/figures/record-journey.json. The edit is a fixture; the producer time in that file is an assumption it states. The editor salt is a test value.", "steps": [{"title": "An edit arrives as JSON", "text": "One server-sent event of 588 bytes with 15 fields. The producer keeps 11 of them.", "highlight": "sse", "code": "{\"type\": \"edit\", \"wiki\": \"commonswiki\", \"namespace\": 6, \"user\": \"editor-2\", \"bot\": true, \"minor\": true, \"length\": {\"old\": 4199, \"new\": 4195}}", "panels": [{"label": "sse_json_len", "text": "588 bytes"}, {"label": "source", "text": "docs/figures/record-journey.json: event, sse_json_len"}]}, {"title": "The producer builds an Avro record", "text": "11 fields named by contract v1. The Avro body is 156 bytes.", "highlight": "avro", "code": "{\"event_id\": \"b43c079d-ec33-4cc0-b757-649e9254b9eb\", \"wiki\": \"commonswiki\", \"type\": \"edit\", \"namespace\": 6, \"timestamp\": 1797211900, \"length_old\": 4199, \"length_new\": 4195, ...}", "panels": [{"label": "avro_body_len", "text": "156 bytes"}, {"label": "source", "text": "docs/figures/record-journey.json: avro_record"}]}, {"title": "Five header bytes name the schema", "text": "Magic byte 00, then the schema id as 4 big-endian bytes: 00 00 03 72 is 882. 5 + 156 = 161 bytes. It decodes back to the same record.", "highlight": "avro", "code": "00 00 00 03 72  48 62 34 33 63 30 37 39 64 ...", "panels": [{"label": "schema_id", "text": "882"}, {"label": "wire_len", "text": "161 bytes"}, {"label": "decode_roundtrip_equal", "text": "true"}, {"label": "source", "text": "docs/figures/record-journey.json: schema_id, wire_len, wire_first_bytes_hex"}]}, {"title": "The validator runs ten rules", "text": "R001 to R010 all pass, so the record goes to rc.clean. A failing record goes to rc.dlq.", "highlight": "validator", "code": "rules: R001..R010; verdict_first_failing_rule: null", "panels": [{"label": "source", "text": "docs/figures/record-journey.json: rules, verdict_first_failing_rule"}]}, {"title": "The lander writes a Parquet row", "text": "The user name becomes editor_key, a salted SHA-256 hash cut to 16 bytes. The salt in this record is a test value.", "highlight": "parquet", "code": "{\"src_offset\": 1, \"wiki\": \"commonswiki\", \"editor_key\": \"c45ff4cd0abcb012f4c9ee8b69860a4c\", \"event_ts_ms\": 1797211900000, \"length_old\": 4199, \"length_new\": 4195}", "panels": [{"label": "file", "text": "wiki-recentchange/event_date=2026-12-14/hour=01/rc.clean-...-000000000000001.parquet"}, {"label": "source", "text": "docs/figures/record-journey.json: landing_row, parquet_relpath"}]}, {"title": "The hourly job folds it into the mart", "text": "Hour 2026-12-14T01:00Z, commonswiki. bytes_delta is 4195 - 4199 = -4.", "highlight": "mart", "code": "{\"wiki\": \"commonswiki\", \"events\": 1, \"edits\": 1, \"new_pages\": 0, \"bot_events\": 1, \"distinct_editors\": 1, \"bytes_delta\": -4}", "panels": [{"label": "final at event + 70 min", "text": "true"}, {"label": "source", "text": "docs/figures/record-journey.json: mart_wiki_hourly_contribution"}]}]}</script><script>
+const spec = JSON.parse(document.getElementById("spec").textContent);
+const $ = (id) => document.getElementById(id);
+const last = spec.steps.length - 1;
+let i = 0, timer = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+spec.nodes.forEach((n, k) => {
+  if (k) $("flow").append(el("span", "arrow", "\u2192"));
+  const box = el("span", "node", n.label);
+  box.id = "node-" + n.id;
+  $("flow").append(box);
+});
+
+function show() {
+  const s = spec.steps[i];
+  spec.nodes.forEach((n) => $("node-" + n.id).classList.toggle("on", n.id === s.highlight));
+  $("step-title").textContent = s.title;
+  $("text").textContent = s.text || "";
+  $("code").textContent = s.code || "";
+  $("code").hidden = !s.code;
+  $("panels").replaceChildren(...(s.panels || []).map((p) => {
+    const d = el("div", "panel");
+    d.append(el("b", "", p.label), el("span", "", p.text));
+    return d;
+  }));
+  $("counter").textContent = (i + 1) + " / " + spec.steps.length;
+}
+function go(k) { i = Math.max(0, Math.min(last, k)); show(); }
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+function play() {
+  if (timer) return stop();
+  if (i === last) go(0);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (i >= last) stop(); else go(i + 1); }, 1800);
+}
+$("next").onclick = () => { stop(); go(i + 1); };
+$("back").onclick = () => { stop(); go(i - 1); };
+$("reset").onclick = () => { stop(); go(0); };
+$("play").onclick = play;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight") { stop(); go(i + 1); }
+  else if (e.key === "ArrowLeft") { stop(); go(i - 1); }
+});
+show();
+</script></body></html>

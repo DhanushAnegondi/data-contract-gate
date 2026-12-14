@@ -1,0 +1,128 @@
+{
+ "title": "data-contract-gate: one Wikimedia edit from SSE JSON to a mart row",
+ "intro": "Every value is copied from docs/figures/record-journey.json. The edit is a fixture; the producer time in that file is an assumption it states. The editor salt is a test value.",
+ "nodes": [
+  {
+   "id": "sse",
+   "label": "SSE JSON"
+  },
+  {
+   "id": "avro",
+   "label": "Avro wire (id 882)"
+  },
+  {
+   "id": "validator",
+   "label": "Validator R001-R010"
+  },
+  {
+   "id": "parquet",
+   "label": "Parquet row"
+  },
+  {
+   "id": "mart",
+   "label": "mart.wiki_hourly"
+  }
+ ],
+ "steps": [
+  {
+   "title": "An edit arrives as JSON",
+   "text": "One server-sent event of 588 bytes with 15 fields. The producer keeps 11 of them.",
+   "highlight": "sse",
+   "code": "{\"type\": \"edit\", \"wiki\": \"commonswiki\", \"namespace\": 6, \"user\": \"editor-2\", \"bot\": true, \"minor\": true, \"length\": {\"old\": 4199, \"new\": 4195}}",
+   "panels": [
+    {
+     "label": "sse_json_len",
+     "text": "588 bytes"
+    },
+    {
+     "label": "source",
+     "text": "docs/figures/record-journey.json: event, sse_json_len"
+    }
+   ]
+  },
+  {
+   "title": "The producer builds an Avro record",
+   "text": "11 fields named by contract v1. The Avro body is 156 bytes.",
+   "highlight": "avro",
+   "code": "{\"event_id\": \"b43c079d-ec33-4cc0-b757-649e9254b9eb\", \"wiki\": \"commonswiki\", \"type\": \"edit\", \"namespace\": 6, \"timestamp\": 1797211900, \"length_old\": 4199, \"length_new\": 4195, ...}",
+   "panels": [
+    {
+     "label": "avro_body_len",
+     "text": "156 bytes"
+    },
+    {
+     "label": "source",
+     "text": "docs/figures/record-journey.json: avro_record"
+    }
+   ]
+  },
+  {
+   "title": "Five header bytes name the schema",
+   "text": "Magic byte 00, then the schema id as 4 big-endian bytes: 00 00 03 72 is 882. 5 + 156 = 161 bytes. It decodes back to the same record.",
+   "highlight": "avro",
+   "code": "00 00 00 03 72  48 62 34 33 63 30 37 39 64 ...",
+   "panels": [
+    {
+     "label": "schema_id",
+     "text": "882"
+    },
+    {
+     "label": "wire_len",
+     "text": "161 bytes"
+    },
+    {
+     "label": "decode_roundtrip_equal",
+     "text": "true"
+    },
+    {
+     "label": "source",
+     "text": "docs/figures/record-journey.json: schema_id, wire_len, wire_first_bytes_hex"
+    }
+   ]
+  },
+  {
+   "title": "The validator runs ten rules",
+   "text": "R001 to R010 all pass, so the record goes to rc.clean. A failing record goes to rc.dlq.",
+   "highlight": "validator",
+   "code": "rules: R001..R010; verdict_first_failing_rule: null",
+   "panels": [
+    {
+     "label": "source",
+     "text": "docs/figures/record-journey.json: rules, verdict_first_failing_rule"
+    }
+   ]
+  },
+  {
+   "title": "The lander writes a Parquet row",
+   "text": "The user name becomes editor_key, a salted SHA-256 hash cut to 16 bytes. The salt in this record is a test value.",
+   "highlight": "parquet",
+   "code": "{\"src_offset\": 1, \"wiki\": \"commonswiki\", \"editor_key\": \"c45ff4cd0abcb012f4c9ee8b69860a4c\", \"event_ts_ms\": 1797211900000, \"length_old\": 4199, \"length_new\": 4195}",
+   "panels": [
+    {
+     "label": "file",
+     "text": "wiki-recentchange/event_date=2026-12-14/hour=01/rc.clean-...-000000000000001.parquet"
+    },
+    {
+     "label": "source",
+     "text": "docs/figures/record-journey.json: landing_row, parquet_relpath"
+    }
+   ]
+  },
+  {
+   "title": "The hourly job folds it into the mart",
+   "text": "Hour 2026-12-14T01:00Z, commonswiki. bytes_delta is 4195 - 4199 = -4.",
+   "highlight": "mart",
+   "code": "{\"wiki\": \"commonswiki\", \"events\": 1, \"edits\": 1, \"new_pages\": 0, \"bot_events\": 1, \"distinct_editors\": 1, \"bytes_delta\": -4}",
+   "panels": [
+    {
+     "label": "final at event + 70 min",
+     "text": "true"
+    },
+    {
+     "label": "source",
+     "text": "docs/figures/record-journey.json: mart_wiki_hourly_contribution"
+    }
+   ]
+  }
+ ]
+}

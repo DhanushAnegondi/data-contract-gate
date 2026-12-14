@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data flow: one Wikimedia edit through data-contract-gate</title>
+<!-- Source note: every value on this page is copied from docs/figures/record-journey.json (a fixture edit; the producer time is an assumption stated there). Rendered to docs/demo/dataflow.gif by docs/demo/src/render_dataflow.py. -->
+<style>
+@font-face{font-family:Geist;font-weight:100 900;src:url(src/fonts/Geist.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:100 800;src:url(src/fonts/JetBrainsMono.woff2) format('woff2')}
+html,body{margin:0;background:#fff}
+#stage{position:relative;width:1200px;height:680px;background:#fff;font-family:Geist,Arial,sans-serif;color:#000;overflow:hidden}
+svg{position:absolute;left:0;top:0}
+#nar{position:absolute;left:24px;top:300px;width:600px}
+#count{font-size:16px;color:#666}
+#title{font-size:26px;font-weight:700;margin:6px 0 10px;line-height:1.25}
+#text{font-size:19px;line-height:1.45}
+#card{position:absolute;left:648px;top:300px;width:528px;border:2px solid #000;background:#f0ca7d}
+#card .bar{background:#000;color:#fff;font:700 15px 'JetBrains Mono',monospace;padding:7px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#card .body{padding:10px 12px 12px;font:700 15px/26px 'JetBrains Mono',monospace;font-variant-ligatures:none}
+#card .row{display:flex;gap:12px;white-space:nowrap}
+#card .k{width:170px;flex:none;font-weight:400}
+#foot{position:absolute;left:24px;right:24px;top:640px;font-size:15px;color:#666}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="fig" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-label="One edit moves through five stages: SSE JSON from Wikimedia, Avro wire bytes with schema id 882, validator rules R001 to R010, a Parquet row, a mart row"></svg>
+  <div id="nar"><div id="count"></div><div id="title"></div><div id="text"></div></div>
+  <div id="card"><div class="bar" id="cardt"></div><div class="body" id="cardb"></div></div>
+  <div id="foot">Values: docs/figures/record-journey.json (fixture edit; producer time assumed). Source: docs/demo/dataflow.html</div>
+</div>
+<script>
+const LAV = "#dee1f2", PERI = "#5b6ac0", MUST = "#f0ca7d", GREEN = "#eff9ef", BEIGE = "#f2edde", IDLE = "#c4c4c4";
+const W = 196, H = 104, Y = 84;
+const B = [
+  {x: 24,  t: "SSE JSON",     s: ["Wikimedia", "recentchange"], fill: BEIGE},
+  {x: 260, t: "Avro wire",    s: ["producer", "schema id 882"], fill: LAV},
+  {x: 496, t: "Validator",    s: ["rules R001-R010", "rc.raw to rc.clean"], fill: GREEN},
+  {x: 732, t: "Parquet row",  s: ["lander", "rc.clean to landing"], fill: BEIGE},
+  {x: 968, t: "Mart row",     s: ["hourly job", "mart.wiki_hourly"], fill: LAV},
+];
+const BOX = [0, 1, 1, 2, 3, 4];
+const S = [
+  {tok: "edit 1 of 1",
+   title: "An edit arrives as JSON on the Wikimedia stream",
+   text: "One server-sent event: 588 bytes, 15 fields. The producer keeps 11 of the 15 fields.",
+   card: ["record-journey.json: event, sse_json_len", [["type", "edit"], ["wiki", "commonswiki"], ["namespace", "6"], ["user", "editor-2 (fixture)"], ["bot / minor", "true / true"], ["length", "4199 -> 4195"], ["sse_json_len", "588 bytes"]]]},
+  {tok: "Avro, 156 B",
+   title: "The producer maps it to an Avro record",
+   text: "11 fields, named by contract v1. The Avro body is 156 bytes. It is the record the schema in the registry describes.",
+   card: ["record-journey.json: avro_record", [["event_id", "b43c079d-ec33-..."], ["wiki", "commonswiki"], ["type", "edit"], ["timestamp", "1797211900"], ["length_old", "4199"], ["length_new", "4195"], ["avro_body_len", "156 bytes"]]]},
+  {tok: "wire, 161 B",
+   title: "Five header bytes name the schema",
+   text: "Byte 0 is the magic byte 00. Bytes 1 to 4 are the schema id, big-endian: 00 00 03 72 is 882. The wire message is 5 + 156 = 161 bytes, and it decodes back to the same record.",
+   card: ["record-journey.json: wire_first_bytes_hex", [["wire header", "00 00 00 03 72"], ["magic byte", "00"], ["schema id", "00 00 03 72 = 882"], ["schema", "wiki.recentchange.v1"], ["wire_len", "161 bytes"], ["decode round trip", "equal"]]]},
+  {tok: "R001-R010 pass",
+   title: "The validator checks ten rules and passes the record",
+   text: "It decodes with the schema id, then runs R001 to R010 in order. None fails, so the record goes to rc.clean. A failing record would go to rc.dlq with the id of the first failing rule.",
+   card: ["record-journey.json: rules", [["rules run", "R001..R010"], ["first failing rule", "none"], ["R006", "timestamp is seconds"], ["R008", "not too late"], ["next stream", "rc.clean"]]]},
+  {tok: "1 row",
+   title: "The lander writes one Parquet row",
+   text: "The user name becomes editor_key: a salted SHA-256 hash cut to 16 bytes (32 hex characters). The file lands under event_date=2026-12-14/hour=01. The salt here is a test value.",
+   card: ["record-journey.json: landing_row", [["event_id", "b43c079d-ec33-..."], ["wiki / type", "commonswiki / edit"], ["editor_key", "c45ff4cd0abcb012..."], ["event_ts_ms", "1797211900000"], ["length_old/new", "4199 / 4195"], ["parquet_rows", "1"]]]},
+  {tok: "1 event",
+   title: "The hourly job folds it into mart.wiki_hourly",
+   text: "Hour 2026-12-14 01:00 UTC, wiki commonswiki: one event, one edit, one bot event, one distinct editor, bytes_delta 4195 - 4199 = -4. The journey check marks the hour final when the watermark is 70 minutes past the event.",
+   card: ["record-journey.json: mart_wiki_hourly_contribution", [["wiki", "commonswiki"], ["events / edits", "1 / 1"], ["new_pages", "0"], ["bot_events", "1"], ["distinct_editors", "1"], ["bytes_delta", "-4"], ["final", "true (watermark +70 min)"]]]},
+];
+const NS = "http://www.w3.org/2000/svg";
+const fig = document.getElementById("fig");
+function el(n, a, txt) { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; fig.appendChild(e); return e; }
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function render(i, t) {
+  const bi = BOX[i], bp = i === 0 ? 0 : BOX[i - 1];
+  fig.innerHTML = "";
+  fig.appendChild(Object.assign(document.createElementNS(NS, "defs"), {innerHTML: '<marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#000"/></marker><marker id="ai" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#c4c4c4"/></marker>'}));
+  for (let k = 0; k < B.length - 1; k++) {
+    el("line", {x1: B[k].x + W, y1: Y + H / 2, x2: B[k + 1].x - 2, y2: Y + H / 2, stroke: k < bi ? "#000" : IDLE, "stroke-width": 3, "marker-end": k < bi ? "url(#ah)" : "url(#ai)"});
+  }
+  B.forEach((b, k) => {
+    const done = k < bi || (k === bi && t >= 1) || (k === bi && bp === bi);
+    el("rect", {x: b.x, y: Y, width: W, height: H, fill: done ? b.fill : "#fff", stroke: done ? "#000" : IDLE, "stroke-width": 3});
+    const c = done ? "#000" : IDLE;
+    el("text", {x: b.x + W / 2, y: Y + 40, "text-anchor": "middle", "font-size": 24, "font-weight": 700, fill: c, "font-family": "Geist"}, b.t);
+    b.s.forEach((line, j) => el("text", {x: b.x + W / 2, y: Y + 66 + j * 22, "text-anchor": "middle", "font-size": 16, fill: done ? "#666" : IDLE, "font-family": "Geist"}, line));
+  });
+  const from = B[bp].x + W / 2, to = B[bi].x + W / 2;
+  const cx = from + (to - from) * t;
+  const s = S[i], w = 168;
+  el("rect", {x: cx - w / 2, y: Y + H + 24, width: w, height: 44, fill: MUST, stroke: "#000", "stroke-width": 3});
+  el("text", {x: cx, y: Y + H + 52, "text-anchor": "middle", "font-size": 16, "font-weight": 700, "font-family": "JetBrains Mono"}, s.tok);
+  document.getElementById("count").textContent = "Step " + (i + 1) + " of " + S.length;
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("text").textContent = s.text;
+  document.getElementById("cardt").textContent = s.card[0];
+  document.getElementById("cardb").innerHTML = s.card[1].map(r => '<div class="row"><span class="k">' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join("");
+}
+window.STEPS = S.length;
+const q = new URLSearchParams(location.search);
+render(+(q.get("step") || 0), +(q.get("t") || 1));
+</script>
+</body>
+</html>
