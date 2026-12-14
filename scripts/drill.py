@@ -1,5 +1,6 @@
 import argparse
 import contextlib
+import inspect
 import json
 import os
 import shutil
@@ -11,6 +12,7 @@ import uuid
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import httpx
 import pika
@@ -18,7 +20,6 @@ import psycopg
 import yaml
 from psycopg import sql
 
-from contractgate import catalog
 from contractgate.check import main as check_main
 from contractgate.git import git
 from contractgate.register import main as register_main
@@ -65,13 +66,15 @@ def registry_reachable(url: str = REGISTRY) -> bool:
 
 def new_registration_fails_closed(url: str, sb) -> tuple[bool, int]:
     other = {**sb.schema, "name": "OutageProbe"}
-    os.environ["REGISTRY_URL"] = url
     try:
         SchemaCache(url, sb.work / "cold", sb.subject).id_for(other)
         lookup_closed = False
     except RegistryUnavailable:
         lookup_closed = True
-    with tempfile.TemporaryDirectory(prefix="drill-") as tmp:
+    with (
+        tempfile.TemporaryDirectory(prefix="drill-") as tmp,
+        mock.patch.dict(os.environ, {"REGISTRY_URL": url}),
+    ):
         files = {p.name: p.read_text() for p in sb.dir.iterdir()}
         repo, _ = gate_repo(Path(tmp), [files], "contracts/wiki.recentchange/v1")
         code = register_main(
@@ -105,6 +108,7 @@ def sandbox() -> Iterator[SimpleNamespace]:
     with psycopg.connect(ADMIN, autocommit=True) as c:
         c.execute(sql.SQL("create database {}").format(sql.Identifier(db)))
     stream = Stream(AMQP)
+    env_patch = None
     try:
         dsn = ADMIN.rsplit("/", 1)[0] + "/" + db
         done = subprocess.run(
@@ -128,15 +132,16 @@ def sandbox() -> Iterator[SimpleNamespace]:
                 prop["value"] = names
         (v1 / "contract.yaml").write_text(yaml.safe_dump(contract, sort_keys=False))
         schema = json.loads((src / "schema.avsc").read_text())
-        for k, v in {
+        env_now = {
             "PG_DSN": dsn,
             "RABBITMQ_URL": AMQP,
             "REGISTRY_URL": REGISTRY,
             "SCHEMA_CACHE_DIR": str(work / "cache"),
             "CONTRACTS_DIR": str(work / "contracts"),
             "GIT_SHA": "drill",
-        }.items():
-            os.environ[k] = v
+        }
+        env_patch = mock.patch.dict(os.environ, env_now)
+        env_patch.start()
         for name in names:
             stream.declare(name, "1D", 100_000_000)
         reply = httpx.post(
@@ -157,13 +162,18 @@ def sandbox() -> Iterator[SimpleNamespace]:
             stream=stream,
         )
     finally:
+        if env_patch:
+            env_patch.stop()
         stream.close()
-        ch = pika.BlockingConnection(pika.URLParameters(AMQP)).channel()
-        for name in names:
-            ch.queue_delete(name)
-        with psycopg.connect(ADMIN, autocommit=True) as c:
-            c.execute(sql.SQL("drop database {} with (force)").format(sql.Identifier(db)))
-        shutil.rmtree(work, ignore_errors=True)
+        try:
+            with contextlib.closing(pika.BlockingConnection(pika.URLParameters(AMQP))) as conn:
+                ch = conn.channel()
+                for name in names:
+                    ch.queue_delete(name)
+        finally:
+            with psycopg.connect(ADMIN, autocommit=True) as c:
+                c.execute(sql.SQL("drop database {} with (force)").format(sql.Identifier(db)))
+            shutil.rmtree(work, ignore_errors=True)
 
 
 def events(sb, n: int, ms: bool = False) -> list[str]:
@@ -232,7 +242,7 @@ def field_removed() -> None:
     schema = json.loads(base["schema.avsc"])
     schema["fields"] = [f for f in schema["fields"] if f["name"] != "bot"]
     contract = yaml.safe_load(base["contract.yaml"])
-    major, minor, patch = str(contract["version"]).split(".")
+    major, minor, _ = str(contract["version"]).split(".")
     contract["version"] = f"{major}.{int(minor) + 1}.0"
     for table in contract["schema"]:
         table["properties"] = [p for p in table["properties"] if p["name"] != "bot"]
@@ -251,26 +261,41 @@ def field_removed() -> None:
     consumers = sorted({a["id"] for a in report["affected"]})
     checks = sorted({f["check"] for f in report["findings"]})
     show("change", "head drops field bot (no default) from contract and Avro schema")
-    expect("check exit", code == 1, code)
     show("findings", ",".join(checks))
+    expect("check exit", code == 1, code)
+    expect("compatibility check fired", "REG" in checks, "REG")
     expect("consumers named", {"lander", "spark-daily"} <= set(consumers), ",".join(consumers))
+
+
+def case_commits(case: Path, head_proto: str | None = None) -> list[dict[str, str]]:
+    shared = case / "consumers.yaml"
+    versions = sorted((case / "versions").iterdir(), key=lambda p: (len(p.name), p.name))
+    commits = []
+    for folder in [*versions, case / "head"]:
+        files = {p.name: p.read_text() for p in folder.iterdir()}
+        if shared.exists():
+            files.setdefault("consumers.yaml", shared.read_text())
+        commits.append(files)
+    if head_proto:
+        commits[-1]["schema.proto"] = head_proto
+    return commits
 
 
 def proto_number_reuse() -> None:
     case = CASES / "proto-buf-number-reused-different-type"
-    with tempfile.TemporaryDirectory(prefix="drill-") as tmp:
-        broken = Path(tmp) / "broken"
-        fixed = Path(tmp) / "fixed"
-        shutil.copytree(case, broken)
-        shutil.copytree(case, fixed)
-        head = fixed / "head/schema.proto"
-        lines = head.read_text().replace(
-            "  int32 edit_count = 12;",
-            '  reserved 12;\n  reserved "edit_note";\n  int32 edit_count = 13;',
-        )
-        head.write_text(lines)
-        code_bad, report_bad = catalog._run_case(broken, "drill-number-reused")
-        code_ok, report_ok = catalog._run_case(fixed, "drill-reserved")
+    commits = case_commits(case)
+    fixed_proto = commits[-1]["schema.proto"].replace(
+        "  int32 edit_count = 12;",
+        '  reserved 12;\n  reserved "edit_note";\n  int32 edit_count = 13;',
+    )
+    runs = {}
+    for name, steps in (("reused", commits), ("reserved", case_commits(case, fixed_proto))):
+        with tempfile.TemporaryDirectory(prefix="drill-") as tmp:
+            repo, (*_, b, h) = gate_repo(Path(tmp), steps, "contracts/case/v1")
+            prefix = f"drill-{name}-{uuid.uuid4().hex[:6]}-"
+            runs[name] = gate(repo, b, h, Path(tmp) / "out", prefix)
+    code_bad, report_bad = runs["reused"]
+    code_ok, report_ok = runs["reserved"]
     fired = sorted({f["check"] for f in report_bad["findings"]})
     show("change", "field number 12 (string edit_note) reused as int32 edit_count")
     show("findings", ",".join(fired))
@@ -279,11 +304,7 @@ def proto_number_reuse() -> None:
     expect("with reserved and a new number: exit 0", code_ok == 0, f"{code_ok} {left}")
 
 
-def registry_outage(
-    stop: Callable[[], None] = docker_stop_registry,
-    start: Callable[[], None] = docker_start_registry,
-    n: int = 500,
-) -> None:
+def registry_outage(n: int = 500) -> None:
     with sandbox() as sb:
         publish(sb, events(sb, 10))
         expect("warm-up: validator reads the schema from the registry", validate(sb, 9) == 0, 10)
@@ -297,45 +318,53 @@ def registry_outage(
             expect("lookup of a new schema fails closed", closed, "RegistryUnavailable")
             expect("register exits non-zero", code != 0, code)
 
-        with_registry_down(stop, start, during_outage)
+        with_registry_down(docker_stop_registry, docker_start_registry, during_outage)
         expect(
             "registry back", httpx.get(f"{REGISTRY}/subjects", timeout=5).status_code == 200, 200
         )
 
 
-def break_the_stream(sb, n: int) -> None:
+def rows(sb, query: str) -> list[tuple]:
+    with psycopg.connect(sb.dsn) as c:
+        return c.execute(query).fetchall()
+
+
+def break_the_stream(sb, n: int) -> int:
     publish(sb, events(sb, n, ms=True))
     code = validate(sb, n - 1)
     expect("validator returns HALTED", code == validator.HALTED, code)
-    expect(
-        "open halt rows",
-        scalar(sb, "select count(*) from ops.halt where closed_at is null") == 1,
-        1,
+    opened = scalar(sb, "select count(*) from ops.halt where closed_at is null")
+    expect("open halt rows", opened == 1, opened)
+    committed = scalar(
+        sb,
+        "select coalesce(max(last_offset), -1) + 1 from ops.stream_commit"
+        " where consumer_id = 'validator'",
     )
-    rules = scalar(sb, "select count(distinct rule_id) from ops.dlq_index")
-    first = scalar(sb, "select min(rule_id) from ops.dlq_index")
-    expect("dlq rule ids", (rules, first) == (1, "R006"), f"{first} x{rules}")
+    expect("offsets committed before the halt", committed >= 500, committed)
+    other = scalar(sb, "select count(*) from ops.dlq_index where rule_id <> 'R006'")
+    expect("dlq rows with a rule other than R006", other == 0, other)
+    indexed = scalar(sb, "select count(*) from ops.dlq_index")
+    expect(
+        "dlq index rows >= ms records processed", indexed >= committed, f"{indexed} >= {committed}"
+    )
+    in_dlq = {d.headers["src_offset"] for d in sb.stream.read_range(sb.dlq, 0, 10**9)}
+    missing = set(range(committed)) - in_dlq
+    expect("committed offsets missing from rc.dlq", not missing, len(missing))
     expect("ms records in rc.clean", count(sb, sb.clean) == 0, 0)
+    code = reconcile.main(["--from", "0", "--to", str(committed)])
+    expect("reconcile over committed offsets", code == 0, f"exit {code}")
+    return committed
 
 
 def semantic_break(n: int = 2000) -> None:
     with sandbox() as sb:
         show("injected", f"{n} records, timestamp in ms on subject {sb.subject}")
         break_the_stream(sb, n)
-        row = (
-            psycopg.connect(sb.dsn)
-            .execute("select severity, owner, check_id from ops.alert where severity = 'page'")
-            .fetchall()
-        )
-        expect(
-            "page alert to the contract owner",
-            row == [("page", "wiki-ingest-oncall", row[0][2])],
-            row,
-        )
-        show("dlq rows at halt", scalar(sb, "select count(*) from ops.dlq_index"))
+        alerts = rows(sb, "select owner from ops.alert where severity = 'page'")
+        expect("page alert to the contract owner", alerts == [("wiki-ingest-oncall",)], alerts)
 
 
-def replay_10k(n: int = 2000) -> None:
+def replay_10k(n: int = 10_000) -> None:
     with sandbox() as sb:
         break_the_stream(sb, n)
         closed = halt.resume_main(
@@ -370,6 +399,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("name", choices=sorted(DRILLS))
     parser.add_argument("--n", type=int)
     args = parser.parse_args(argv)
+    if args.n and "n" not in inspect.signature(DRILLS[args.name]).parameters:
+        parser.error(f"{args.name} takes no --n")
     kwargs = {"n": args.n} if args.n else {}
     print(f"drill {args.name}")
     try:

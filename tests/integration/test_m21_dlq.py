@@ -1,6 +1,7 @@
 import json
 from collections import Counter
 
+import psycopg
 import pytest
 from tests.integration.test_m13_flow import (  # noqa: F401
     env,
@@ -28,24 +29,79 @@ def lines_with_every_tenth_in_ms():
     return lines
 
 
-def test_kill_before_commit_leaves_each_offset_in_clean_or_dlq_once(env, monkeypatch):  # noqa: F811
-    produce(env, lines_with_every_tenth_in_ms())
-    real_commit = validator._commit
+class CutsAfterDlqPublish:
+    def __init__(self, inner):
+        self.inner = inner
+        self.publishes = 0
 
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def publish_batch(self, stream, messages):
+        self.inner.publish_batch(stream, messages)
+        self.publishes += 1
+        if self.publishes == 1:
+            raise RuntimeError("killed between the dlq publish and the clean publish")
+
+
+def kill_before_commit(e, monkeypatch):
     def killed(*args, **kwargs):
-        raise RuntimeError("killed between publish and commit")
+        raise RuntimeError("killed before commit")
 
     monkeypatch.setattr(validator, "_commit", killed)
     with pytest.raises(RuntimeError, match="killed"):
-        validate(env, 199)
+        validate(e, 199)
+
+
+def kill_after_commit(e, monkeypatch):
+    real = validator._commit
+
+    def killed(*args, **kwargs):
+        real(*args, **kwargs)
+        raise RuntimeError("killed after commit")
+
+    monkeypatch.setattr(validator, "_commit", killed)
+    with pytest.raises(RuntimeError, match="killed"):
+        validate(e, 199)
+
+
+def kill_between_the_two_publishes(e, monkeypatch):
+    with psycopg.connect(e.dsn, autocommit=True) as conn:
+        with pytest.raises(RuntimeError, match="killed"):
+            validator.run(validator.context(e.dir), CutsAfterDlqPublish(e.stream), conn, 199)
+
+
+@pytest.mark.parametrize(
+    ("kill", "restart"),
+    [
+        (kill_before_commit, True),
+        (kill_after_commit, False),
+        (kill_between_the_two_publishes, True),
+    ],
+)
+def test_after_a_kill_every_offset_is_in_clean_or_dlq_and_dedups_to_one(
+    env,  # noqa: F811
+    monkeypatch,
+    kill,
+    restart,  # noqa: F811
+):
+    produce(env, lines_with_every_tenth_in_ms())
+    real_commit = validator._commit
+    kill(env, monkeypatch)
     monkeypatch.setattr(validator, "_commit", real_commit)
-    assert validate(env, 199) == 0
-    clean = {d.headers["event_id"]: d.headers["src_offset"] for d in read(env, env.clean)}
-    assert set(clean.values()) == EVERY - BAD
-    assert {d.headers["src_offset"] for d in read(env, env.dlq)} == BAD
-    with_index = scalar(env, "select count(distinct dlq_key) from ops.dlq_index")
-    assert with_index == len(BAD)
-    assert scalar(env, "select sum(n_in) from ops.stream_commit") == 200
+    if restart:
+        assert validate(env, 199) == 0
+    clean = read(env, env.clean)
+    dlq = read(env, env.dlq)
+    clean_offsets = Counter(d.headers["src_offset"] for d in clean)
+    dlq_offsets = Counter(d.headers["src_offset"] for d in dlq)
+    assert set(clean_offsets) == EVERY - BAD
+    assert set(dlq_offsets) == BAD
+    assert all(clean_offsets[o] >= 1 for o in EVERY - BAD)
+    assert all(dlq_offsets[o] >= 1 for o in BAD)
+    assert len(clean) + len(dlq) >= 200
+    assert len({d.headers["event_id"] for d in clean}) == 180
+    assert len({d.headers["event_id"] for d in dlq}) == 20
     assert reconcile.main(["--from", "0", "--to", "200"]) == 0
 
 

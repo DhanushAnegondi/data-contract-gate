@@ -38,7 +38,6 @@ daily:
 	$(APP) load-daily --day $(DAY) --input $$OUT --max-file-id $$N
 
 drill:
-	@test -n "$(NAME)" || { echo "usage: make drill NAME=<drill>" >&2; exit 2; }
 	uv run python scripts/drill.py $(NAME)
 
 demo:
