@@ -67,14 +67,11 @@ def _passes(col: pa.ChunkedArray, produced_ms: pa.Array, rule: Rule) -> pa.Array
         case "between":
             ok = pc.and_(pc.greater_equal(col, v[0]), pc.less_equal(col, v[1]))
         case "not_after_produced":
-            ok = pc.less_equal(
-                pc.cast(col, pa.float64()), pc.divide(pc.add(produced_ms, v * 1000.0), per_unit)
-            )
+            bound = pc.divide(pc.add(produced_ms, v * 1000.0), per_unit)
+            ok = pc.less_equal(col, pc.cast(pc.floor(bound), pa.int64()))
         case "not_before_produced":
-            ok = pc.greater_equal(
-                pc.cast(col, pa.float64()),
-                pc.divide(pc.subtract(produced_ms, v * 1000.0), per_unit),
-            )
+            bound = pc.divide(pc.subtract(produced_ms, v * 1000.0), per_unit)
+            ok = pc.greater_equal(col, pc.cast(pc.ceil(bound), pa.int64()))
     return pc.fill_null(ok, rule.check not in NULL_FAILS)
 
 
