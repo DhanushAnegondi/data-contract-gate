@@ -5,6 +5,7 @@ import httpx
 
 from contractgate.report import Finding, GateInfraError, PriorVersion
 
+DEFAULT_REGISTRY = "http://localhost:8080/apis/ccompat/v7"
 FIELD_INDEX = re.compile(r"/fields/(\d+)")
 
 

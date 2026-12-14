@@ -18,7 +18,7 @@ from contractgate.buf import buf_breaking
 from contractgate.git import blob, git, require_full_clone
 from contractgate.history import prior_versions
 from contractgate.lint import ODCS_SCHEMA, custom, lint, schema_format
-from contractgate.registry import registry_check
+from contractgate.registry import DEFAULT_REGISTRY, registry_check
 from contractgate.report import (
     OUTCOMES,
     STEPS,
@@ -34,7 +34,6 @@ from contractgate.report import (
 from contractgate.resolve import resolve
 from contractgate.semantic import affected, semantic_diff
 
-DEFAULT_REGISTRY = "http://localhost:8080/apis/ccompat/v7"
 DIRECTIONS = {
     "NONE": set(),
     "BACKWARD": {"backward"},
