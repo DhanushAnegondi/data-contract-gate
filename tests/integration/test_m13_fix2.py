@@ -48,6 +48,25 @@ def test_publish_to_a_missing_stream_raises_instead_of_a_silent_ack(env):
         s.close()
 
 
+def test_a_returned_batch_leaves_the_stream_clean_for_the_next_publish(env):
+    s = Stream(AMQP)
+    try:
+        for _ in range(5):
+            with pytest.raises(PublishNotConfirmed):
+                s.publish_batch(f"{env.raw}-missing", [(b"x", {})] * 500)
+            s.publish_batch(env.raw, [(b"y", {})] * 3)
+        assert s.tail_offset(env.raw) == 15
+    finally:
+        s.close()
+
+
+def test_exists_on_a_closed_connection_raises_broker_unavailable(env):
+    s = Stream(AMQP)
+    s._conn.close()
+    with pytest.raises(BrokerUnavailable):
+        s.exists(env.raw)
+
+
 def test_validator_exits_2_before_consuming_when_an_output_stream_is_missing(env, monkeypatch):
     env.stream._conn.channel().queue_delete(env.dlq)
 
