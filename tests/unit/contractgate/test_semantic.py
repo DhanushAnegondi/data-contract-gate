@@ -228,3 +228,17 @@ def test_nested_avro_logical_type_change_is_s03(wrap):
 
     found = semantic_diff(version(1, MILLIS), version(2, MICROS), CONSUMERS)
     assert {(f.check, f.field) for f in found} == {("S03", "dates")}
+
+
+def test_swapped_logical_types_across_named_union_branches_is_s03():
+    def version(n, a_time, b_time):
+        branches = [
+            {"type": "record", "name": name, "fields": [{"name": "time", "type": t}]}
+            for name, t in (("EventA", a_time), ("EventB", b_time))
+        ]
+        schema = {"type": "record", "name": "R", "fields": [{"name": "event", "type": branches}]}
+        return PriorVersion(n, str(n) * 40, json.dumps(schema), OLD)
+
+    found = semantic_diff(version(1, MILLIS, MICROS), version(2, MICROS, MILLIS), CONSUMERS)
+    assert {(f.check, f.field) for f in found} == {("S03", "event")}
+    assert "event/EventA/time: timestamp-millis" in next(iter(found)).old

@@ -116,7 +116,8 @@ def _avro_fields(text: str) -> dict[str, dict]:
 
 
 def _logical(avro_type: object, path: str) -> list[str]:
-    """Every logicalType inside the type as `path: logicalType`; union branches share a path."""
+    """Every logicalType inside the type as `path: logicalType`; a named record adds its
+    full name to the path, so union branches keep their identity."""
     if isinstance(avro_type, list):
         return sorted({pair for branch in avro_type for pair in _logical(branch, path)})
     if not isinstance(avro_type, dict):
@@ -126,7 +127,10 @@ def _logical(avro_type: object, path: str) -> list[str]:
     children += [
         (avro_type[key], f"{path}/{key}") for key in ("items", "values") if key in avro_type
     ]
-    children += [(f["type"], f"{path}/{f['name']}") for f in avro_type.get("fields") or []]
+    if "fields" in avro_type:
+        name = avro_type["name"]
+        full = name if "." in name else ".".join(filter(None, [avro_type.get("namespace"), name]))
+        children += [(f["type"], f"{path}/{full}/{f['name']}") for f in avro_type["fields"]]
     return sorted({*found, *(pair for child in children for pair in _logical(*child))})
 
 
