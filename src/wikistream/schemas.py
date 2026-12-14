@@ -1,7 +1,9 @@
 import json
+import os
 from pathlib import Path
 
 import httpx
+import yaml
 
 from wikistream import wire
 
@@ -51,3 +53,12 @@ class SchemaCache:
     def id_for(self, schema: dict) -> int:
         found = self._call("POST", f"subjects/{self._subject}", json={"schema": json.dumps(schema)})
         return found["id"]
+
+
+def load_contract(contract_dir: Path) -> tuple[dict, dict]:
+    contract = yaml.safe_load((Path(contract_dir) / "contract.yaml").read_text())
+    return contract, {p["property"]: p["value"] for p in contract["customProperties"]}
+
+
+def v1_dir() -> Path:
+    return Path(os.environ["CONTRACTS_DIR"]) / "wiki.recentchange" / "v1"

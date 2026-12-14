@@ -1,0 +1,148 @@
+import argparse
+import hashlib
+import json
+import os
+import time
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+
+import httpx
+import psycopg
+
+from wikistream import wire
+from wikistream.rmq import Stream
+from wikistream.schemas import SchemaCache, load_contract, v1_dir
+
+BATCH_MAX, BATCH_WAIT_S, STATE_EVERY_S = 100, 0.1, 1.0
+Message = tuple[bytes, dict[str, object]]
+
+
+def to_record(event: dict) -> dict:
+    length = event.get("length") or {}
+    return {
+        "event_id": event["meta"]["id"],
+        "wiki": event["wiki"],
+        "type": event["type"],
+        "namespace": event["namespace"],
+        "title": event["title"],
+        "user": event.get("user"),
+        "bot": event["bot"],
+        "minor": event.get("minor"),
+        "timestamp": event["timestamp"],
+        "length_old": length.get("old"),
+        "length_new": length.get("new"),
+    }
+
+
+def _p01(line: str, event_id: str | None, error: Exception, schema_id: int, produced_at_ms: int):
+    key = event_id or hashlib.sha256(line.encode()).hexdigest()
+    return line.encode(), {
+        "produced_at_ms": produced_at_ms,
+        "contract": "wiki-recentchange",
+        "major": 1,
+        "dlq_key": f"producer:sse:{key}",
+        "stage": "producer",
+        "input_stream": "sse",
+        "rule_id": "P01",
+        "error": f"{type(error).__name__}: {error}"[:500],
+        "schema_id": schema_id,
+        "failed_at_ms": int(time.time() * 1000),
+    }
+
+
+def encode_events(
+    lines: Iterable[str], schema_id: int, schema: wire.ParsedSchema, produced_at_ms: int
+) -> tuple[list[Message], list[Message]]:
+    raw, dead = [], []
+    for line in lines:
+        event_id = None
+        try:
+            event = json.loads(line)
+            event_id = event.get("meta", {}).get("id")
+            if event["meta"].get("domain") == "canary":
+                continue
+            record = to_record(event)
+            body = wire.encode(schema_id, schema, record)
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            dead.append(_p01(line, event_id, e, schema_id, produced_at_ms))
+            continue
+        raw.append(
+            (
+                body,
+                {
+                    "event_id": record["event_id"],
+                    "produced_at_ms": produced_at_ms,
+                    "contract": "wiki-recentchange",
+                    "major": 1,
+                },
+            )
+        )
+    return raw, dead
+
+
+def _save(conn, dead: Sequence[Message], last_event_id: str | None) -> None:
+    with conn.transaction():
+        conn.cursor().executemany(
+            "insert into ops.dlq_index"
+            " (dlq_key, stage, input_stream, rule_id, schema_id, failed_at) values (%s, 'producer', 'sse', 'P01', %s, now()) on conflict (dlq_key) do nothing",
+            [(h["dlq_key"], h["schema_id"]) for _, h in dead],
+        )
+        if last_event_id is not None:
+            conn.execute(
+                "insert into ops.producer_state (source, last_event_id, updated_at)"
+                " values ('recentchange', %s, now()) on conflict (source) do update"
+                " set last_event_id = excluded.last_event_id, updated_at = excluded.updated_at",
+                (last_event_id,),
+            )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    argparse.ArgumentParser(prog="wikistream produce").parse_args(argv)
+    try:
+        contract, props = load_contract(v1_dir())
+        url, ua = os.environ["WIKI_SSE_URL"], os.environ["WIKI_UA"]
+        schema = json.loads((v1_dir() / props["schemaFile"]).read_text())
+        cache = SchemaCache(
+            os.environ["REGISTRY_URL"],
+            Path(os.environ["SCHEMA_CACHE_DIR"]),
+            props["registrySubject"],
+        )
+        schema_id = cache.id_for(schema)
+    except (KeyError, OSError) as e:
+        print(f"produce: config: {e}")
+        return 2
+    raw_stream, _, dlq = props["streams"]
+    parsed = wire.parse(schema)
+    stream = Stream(os.environ["RABBITMQ_URL"])
+    with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
+        row = conn.execute(
+            "select last_event_id from ops.producer_state where source = 'recentchange'"
+        ).fetchone()
+        last_id = row[0] if row else None
+        while True:
+            headers = {"User-Agent": ua, "Accept": "text/event-stream"}
+            if last_id:
+                headers["Last-Event-ID"] = last_id
+            lines, sse_id, started, saved = [], None, time.monotonic(), time.monotonic()
+            try:
+                with httpx.stream("GET", url, headers=headers, timeout=60) as r:
+                    for line in r.iter_lines():
+                        if line.startswith("id: "):
+                            sse_id = line[4:]
+                        elif line.startswith("data: "):
+                            lines.append(line[6:])
+                        if lines and (
+                            len(lines) >= BATCH_MAX or time.monotonic() - started >= BATCH_WAIT_S
+                        ):
+                            good, dead = encode_events(
+                                lines, schema_id, parsed, int(time.time() * 1000)
+                            )
+                            stream.publish_batch(dlq, dead)
+                            stream.publish_batch(raw_stream, good)
+                            last_id, lines, started = sse_id, [], time.monotonic()
+                            if dead or time.monotonic() - saved >= STATE_EVERY_S:
+                                _save(conn, dead, last_id)
+                                saved = time.monotonic()
+            except httpx.HTTPError as e:
+                print(f"produce: SSE cut ({type(e).__name__}); resume from {last_id}")
+                time.sleep(1)
