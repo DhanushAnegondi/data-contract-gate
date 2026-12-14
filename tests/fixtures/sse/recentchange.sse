@@ -1,0 +1,800 @@
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901546}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "826b6b6d-e961-4dee-be22-944c7c048fbc", "dt": "2026-12-14T01:31:41.545Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897525, "type": "categorize", "namespace": 14, "title": "Category:Pages with deprecated parameters", "timestamp": 1797211900, "user": "editor-1", "bot": true, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901581}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "b43c079d-ec33-4cc0-b757-649e9254b9eb", "dt": "2026-12-14T01:31:41.580Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599973, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (388 of 546).jpg", "timestamp": 1797211900, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255464, "new": 1316496748}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901601}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d4330314-d0bb-4ca7-a1ea-2c4509b75b86", "dt": "2026-12-14T01:31:41.600Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599972, "type": "edit", "namespace": 6, "title": "File:IranIsfahanPferd.jpg", "timestamp": 1797211901, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 4372, "new": 6396}, "revision": {"old": 1264759340, "new": 1316496749}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901708}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "b94aaf2b-ab57-46df-ad8b-004c5fc8a9aa", "dt": "2026-12-14T01:31:41.707Z", "domain": "ko.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 97504962, "type": "edit", "namespace": 0, "title": "우타이타니주", "timestamp": 1797211900, "user": "editor-4", "bot": false, "minor": false, "length": {"old": 3058, "new": 3567}, "revision": {"old": 41401290, "new": 42986806}, "server_name": "ko.wikipedia.org", "wiki": "kowiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901751}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "5f2f4c71-f4f2-494d-9512-4f5e5e8e16b0", "dt": "2026-12-14T01:31:41.750Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673258, "type": "new", "namespace": 0, "title": "çözülmen", "timestamp": 1797211900, "user": "editor-5", "bot": false, "minor": false, "patrolled": true, "length": {"new": 93}, "revision": {"new": 6590250}, "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901783}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "383deeb9-e7a7-40c4-9526-a241191fd0eb", "dt": "2026-12-14T01:31:41.782Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897526, "type": "edit", "namespace": 1, "title": "Talk:Alexander Moutchnik", "timestamp": 1797211900, "user": "editor-6", "bot": false, "minor": false, "length": {"old": 7984, "new": 8176}, "revision": {"old": 1391391914, "new": 1391392161}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901870}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "aa3da026-53d6-4049-a1ec-ed28a600a714", "dt": "2026-12-14T01:31:41.869Z", "domain": "meta.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 41346300, "type": "edit", "namespace": 0, "title": "Global statistics/Rank data/thwiktionary", "timestamp": 1797211899, "user": "editor-7", "bot": true, "minor": false, "patrolled": true, "length": {"old": 88002, "new": 88002}, "revision": {"old": 31398581, "new": 31404041}, "server_name": "meta.wikimedia.org", "wiki": "metawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901877}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "15425624-a9b1-4f42-89e6-42af8225af47", "dt": "2026-12-14T01:31:41.876Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507865, "type": "edit", "namespace": 0, "title": "Q142562076", "timestamp": 1797211901, "user": "editor-8", "bot": false, "minor": false, "patrolled": true, "length": {"old": 303, "new": 411}, "revision": {"old": 2582211651, "new": 2582211684}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901892}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "2108056c-d0b0-42f0-a169-d8cdcdd52883", "dt": "2026-12-14T01:31:41.891Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599974, "type": "edit", "namespace": 6, "title": "File:ISS059-E-105625 - View of Earth.jpg", "timestamp": 1797211901, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7616, "new": 9641}, "revision": {"old": 1098807050, "new": 1316496750}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901902}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "b5b473ed-02e8-41ce-9c09-b885812ecb18", "dt": "2026-12-14T01:31:41.901Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599975, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211900, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901905}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8abb0e97-d6d1-42fc-b632-2eb29f6768c4", "dt": "2026-12-14T01:31:41.904Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599976, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211900, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901924}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "633b1070-479d-4921-9298-34aff5e99ae1", "dt": "2026-12-14T01:31:41.923Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507866, "type": "new", "namespace": 0, "title": "Q142562092", "timestamp": 1797211901, "user": "editor-11", "bot": false, "minor": false, "patrolled": true, "length": {"new": 848}, "revision": {"new": 2582211683}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901935}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "f068d814-d74a-497f-9054-6de7b7988a3b", "dt": "2026-12-14T01:31:41.934Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599977, "type": "log", "namespace": 6, "title": "File:Le Métis (1879-02-13) (IA MTM 1879021301).pdf", "timestamp": 1797211901, "user": "editor-12", "bot": false, "log_id": 413701756, "log_type": "upload", "log_action": "upload", "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901963}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "038eac6a-e36a-49a0-b09b-e727fabe07c2", "dt": "2026-12-14T01:31:41.962Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599978, "type": "edit", "namespace": 6, "title": "File:Map of Asia showing its gt. political divisions, and also the various routes of travel between London & India (IA dr map-of-asia-showing-its-gt-political-divisions-and-also-the-various-route-2483053).jpg", "timestamp": 1797211901, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 3005, "new": 3054}, "revision": {"old": 1240972609, "new": 1316496752}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901974}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "edaa2c54-64ac-4261-a4bc-c9682824f9cf", "dt": "2026-12-14T01:31:41.973Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599979, "type": "edit", "namespace": 6, "title": "File:Mapillary (osmplus org) 2026-03-22 15H30M31S958 (1182031030532927 at TybMXImzDFCtowq2n645L0).jpg", "timestamp": 1797211901, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 6891, "new": 8068}, "revision": {"old": 1278632612, "new": 1316496755}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211901987}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "7aa3404c-bff6-4919-acca-bd56223b474d", "dt": "2026-12-14T01:31:41.986Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897527, "type": "edit", "namespace": 0, "title": "Kao language", "timestamp": 1797211901, "user": "editor-1", "bot": true, "minor": true, "length": {"old": 3901, "new": 3902}, "revision": {"old": 1380821356, "new": 1391392162}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902042}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "3940cf18-1f51-4009-a1c1-780f4a68010c", "dt": "2026-12-14T01:31:42.041Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599980, "type": "edit", "namespace": 6, "title": "File:Map of Kansas, Nebraska and Colorado. Showing also the southern portion of Dacotah. Drawn and engraved by W.H. Gamble (IA dr map-of-kansas-nebraska-and-colorado-showing-also-the-southern-portion-of-2483036).jpg", "timestamp": 1797211901, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 3041, "new": 3090}, "revision": {"old": 1267185510, "new": 1316496753}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902066}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "41bce26a-2d88-4a8e-99cc-50849233751b", "dt": "2026-12-14T01:31:42.065Z", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 354709659, "type": "edit", "namespace": 0, "title": "فويسك (فلم)", "timestamp": 1797211899, "user": "editor-13", "bot": true, "minor": false, "length": {"old": 8549, "new": 8614}, "revision": {"old": 77410477, "new": 78570527}, "server_name": "ar.wikipedia.org", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902077}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "976bac41-e6f3-4b69-8c45-2e7cf5da3343", "dt": "2026-12-14T01:31:42.076Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673259, "type": "categorize", "namespace": 14, "title": "Kategori:Türkçe çekimli adlar", "timestamp": 1797211900, "user": "editor-5", "bot": false, "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902117}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e6d55bcb-c91d-4a89-b1f4-2fa82ecef89c", "dt": "2026-12-14T01:31:42.116Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599981, "type": "edit", "namespace": 6, "title": "File:Krompachy11Slovakia4.jpg", "timestamp": 1797211901, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 5831, "new": 7854}, "revision": {"old": 1274532702, "new": 1316496758}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902142}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "ba73d714-35fb-4346-b74e-3d16dc67b1ed", "dt": "2026-12-14T01:31:42.141Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507867, "type": "edit", "namespace": 0, "title": "Q142561560", "timestamp": 1797211901, "user": "editor-14", "bot": false, "minor": false, "patrolled": false, "length": {"old": 802, "new": 1240}, "revision": {"old": 2582211665, "new": 2582211685}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902207}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "23515601-42b5-4514-b799-b445987c16a7", "dt": "2026-12-14T01:31:42.206Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599982, "type": "categorize", "namespace": 14, "title": "Category:Files from Gallica", "timestamp": 1797211900, "user": "editor-2", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902232}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "130a3a6b-e22d-4059-9669-d89985033d71", "dt": "2026-12-14T01:31:42.231Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599983, "type": "edit", "namespace": 6, "title": "File:VP-56 P3C (4832429556).jpg", "timestamp": 1797211901, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 6002, "new": 8022}, "revision": {"old": 1055414205, "new": 1316496757}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902234}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "800c7033-2e2f-4f93-96ab-a0f301e8c932", "dt": "2026-12-14T01:31:42.233Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599985, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (389 of 546).jpg", "timestamp": 1797211901, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255473, "new": 1316496756}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902294}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "727ba369-dfe6-42aa-a120-fbeb4d272818", "dt": "2026-12-14T01:31:42.293Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599984, "type": "categorize", "namespace": 14, "title": "Category:Scans from the Internet Archive", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902310}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "3098e2ed-f80a-4054-be89-225af464c449", "dt": "2026-12-14T01:31:42.309Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599986, "type": "categorize", "namespace": 14, "title": "Category:Scans from the Internet Archive/unverified", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902328}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "06a94206-899f-42b1-8da5-597645a63a55", "dt": "2026-12-14T01:31:42.327Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599987, "type": "categorize", "namespace": 14, "title": "Category:PD-old missing SDC copyright status", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902336}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "c655f9a5-563e-46ec-b923-2d7cac11738e", "dt": "2026-12-14T01:31:42.335Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599994, "type": "edit", "namespace": 6, "title": "File:County map of Ohio and Indiana. Drawn and engraved by W.H. Gamble, Phila. Entered ... 1870 by S. Augustus Mitchell (IA dr county-map-of-ohio-and-indiana-drawn-and-engraved-by-wh-gamble-phila-e-2483028).jpg", "timestamp": 1797211901, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2802, "new": 2851}, "revision": {"old": 1240854020, "new": 1316496759}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902346}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "f4548763-8af6-4827-9069-06fc3745d256", "dt": "2026-12-14T01:31:42.345Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599988, "type": "categorize", "namespace": 14, "title": "Category:CC-PD-Mark", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902358}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "74a29dc9-6975-4dbc-a0ac-9d2867804caa", "dt": "2026-12-14T01:31:42.357Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599995, "type": "edit", "namespace": 6, "title": "File:3.8.24 2 Komedianti v ulicich Tabora 047 (53903830273).jpg", "timestamp": 1797211902, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7516, "new": 9543}, "revision": {"old": 1212949206, "new": 1316496761}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902368}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cce10286-9b76-4225-bef7-bf14afe418dd", "dt": "2026-12-14T01:31:42.367Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599989, "type": "categorize", "namespace": 14, "title": "Category:PD-old-70-expired", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902387}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a488da84-84d0-486f-86b9-92079a4bbb09", "dt": "2026-12-14T01:31:42.386Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599990, "type": "categorize", "namespace": 14, "title": "Category:Old books from Internet Archive Canada", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902399}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "f76f39ea-0513-488e-81b2-94cc14f0d67c", "dt": "2026-12-14T01:31:42.398Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599996, "type": "log", "namespace": 6, "title": "File:Thwiktionary edit count.svg", "timestamp": 1797211901, "user": "editor-7", "bot": true, "log_id": 413701757, "log_type": "upload", "log_action": "overwrite", "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902402}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d9f67926-e096-4cf4-bada-ef798daaaea6", "dt": "2026-12-14T01:31:42.401Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599991, "type": "categorize", "namespace": 14, "title": "Category:IA uploads needing categories", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902417}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8be7ab01-dd3f-42ab-bf6b-3dbd8c416e6f", "dt": "2026-12-14T01:31:42.416Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599992, "type": "categorize", "namespace": 14, "title": "Category:Books uploaded by Fæ", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902432}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0bc9e83b-386f-4c16-adb6-5e8ad2b76092", "dt": "2026-12-14T01:31:42.431Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599993, "type": "categorize", "namespace": 14, "title": "Category:Files with no machine-readable author", "timestamp": 1797211901, "user": "editor-12", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902477}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0eb58d2e-8d70-4c86-8822-00850bb60946", "dt": "2026-12-14T01:31:42.476Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599997, "type": "edit", "namespace": 6, "title": "File:County map of the state of Pennsylvania. Drawn and engraved by W.H. Gamble, Philadelphia. Entered ... 1870 by S. Augustus (IA dr county-map-of-the-state-of-pennsylvania-drawn-and-engraved-by-wh-gamble-2483015).jpg", "timestamp": 1797211901, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2848, "new": 2897}, "revision": {"old": 1240854317, "new": 1316496760}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902546}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e55d3e61-11b5-40be-86e7-715b47631e61", "dt": "2026-12-14T01:31:42.545Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599999, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211901, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902549}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "1ac1c864-5651-43dd-b8ab-b93d2d33295b", "dt": "2026-12-14T01:31:42.548Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564599998, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211901, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902617}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "06aab71a-df22-48a6-a80c-d315b8d99342", "dt": "2026-12-14T01:31:42.616Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600000, "type": "edit", "namespace": 6, "title": "File:Plutarchs moralische Abhandlungen. 6 (IA 10239277bsb).pdf", "timestamp": 1797211901, "user": "editor-15", "bot": true, "minor": true, "patrolled": true, "length": {"old": 855, "new": 909}, "revision": {"old": 1276341152, "new": 1316496762}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902620}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "69f3ced7-0907-484a-b34c-afc6c7435711", "dt": "2026-12-14T01:31:42.619Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507868, "type": "edit", "namespace": 0, "title": "Q142556069", "timestamp": 1797211902, "user": "editor-16", "bot": false, "minor": false, "patrolled": true, "length": {"old": 10173, "new": 10066}, "revision": {"old": 2582173775, "new": 2582211686}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902632}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "38a8fc14-529a-440a-8e3e-092c06c75165", "dt": "2026-12-14T01:31:42.631Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600001, "type": "edit", "namespace": 6, "title": "File:ISS059-E-105627 - View of Earth.jpg", "timestamp": 1797211902, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7263, "new": 9641}, "revision": {"old": 1098807058, "new": 1316496763}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902655}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d5422482-ce89-4e47-a329-ddc0fc195e97", "dt": "2026-12-14T01:31:42.654Z", "domain": "sk.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 22033449, "type": "edit", "namespace": 0, "title": "Zimné olympijské hry 1988", "timestamp": 1797211901, "user": "editor-17", "bot": true, "minor": false, "patrolled": true, "length": {"old": 5821, "new": 5864}, "revision": {"old": 7908853, "new": 8447990}, "server_name": "sk.wikipedia.org", "wiki": "skwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902723}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "2c482a9e-9c3d-4fe3-bf92-27eb9e66a56e", "dt": "2026-12-14T01:31:42.722Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507869, "type": "edit", "namespace": 0, "title": "Q142560569", "timestamp": 1797211902, "user": "editor-18", "bot": false, "minor": false, "patrolled": true, "length": {"old": 11341, "new": 11774}, "revision": {"old": 2582211648, "new": 2582211687}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902745}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d2313ffc-6676-4fba-b9d3-99781b0c188d", "dt": "2026-12-14T01:31:42.744Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600002, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (390 of 546).jpg", "timestamp": 1797211902, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255479, "new": 1316496764}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902811}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e86a1192-ff71-4c01-b0cf-c8f7385151f3", "dt": "2026-12-14T01:31:42.810Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897528, "type": "categorize", "namespace": 14, "title": "Category:Implemented requested edits", "timestamp": 1797211900, "user": "editor-6", "bot": false, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902840}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0b85e3a0-8f6c-42a9-ab3e-872b5f1702f8", "dt": "2026-12-14T01:31:42.839Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897529, "type": "categorize", "namespace": 14, "title": "Category:Pages with deprecated parameters", "timestamp": 1797211901, "user": "editor-1", "bot": true, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902848}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "ff65d6b8-b046-416b-91a5-906963ddab4b", "dt": "2026-12-14T01:31:42.847Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600003, "type": "edit", "namespace": 6, "title": "File:County map of the state of California. (with) San Francisco. (with) San Francisco Bay and vicinity. Entered ... 1869 by S. (IA dr county-map-of-the-state-of-california-with-san-francisco-with-san-fra-2483040).jpg", "timestamp": 1797211902, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2928, "new": 2977}, "revision": {"old": 1240854166, "new": 1316496765}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902878}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "644e4916-b6fe-4bbc-8f69-8cb5c2dc58a8", "dt": "2026-12-14T01:31:42.877Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600004, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211901, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902886}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d8a690e2-4acd-45bc-90c8-968c350b9d74", "dt": "2026-12-14T01:31:42.885Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600005, "type": "edit", "namespace": 6, "title": "File:Map of the Austrian Empire, Italian States, Turkey in Europe, and Greece. (with) Maltese Islands. Entered ... 1867 by S. Augustus (IA dr map-of-the-austrian-empire-italian-states-turkey-in-europe-and-greece-2483052).jpg", "timestamp": 1797211902, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2880, "new": 2929}, "revision": {"old": 1240983019, "new": 1316496766}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902890}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0e12f92e-60b1-4c7c-b3a1-8d9cc6060e51", "dt": "2026-12-14T01:31:42.889Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507870, "type": "new", "namespace": 0, "title": "Q142562093", "timestamp": 1797211902, "user": "editor-11", "bot": false, "minor": false, "patrolled": true, "length": {"new": 859}, "revision": {"new": 2582211688}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902914}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8c7d1de1-25f7-4745-84c7-3d7cb1f1cb13", "dt": "2026-12-14T01:31:42.913Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897530, "type": "edit", "namespace": 4, "title": "Wikipedia:Version 1.0 Editorial Team/Darts articles by quality log", "timestamp": 1797211902, "user": "editor-19", "bot": true, "minor": false, "length": {"old": 45619, "new": 53890}, "revision": {"old": 1391212099, "new": 1391392163}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902916}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "6bab940c-520f-4f8b-b837-afc6abae51c0", "dt": "2026-12-14T01:31:42.915Z", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 354709660, "type": "edit", "namespace": 4, "title": "ويكيبيديا:تقارير قاعدة البيانات/المقالات غير الموجودة حسب عدد وصلات اللغات/es", "timestamp": 1797211901, "user": "editor-20", "bot": true, "minor": true, "length": {"old": 51214, "new": 51234}, "revision": {"old": 78557219, "new": 78570528}, "server_name": "ar.wikipedia.org", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211902978}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d47074b1-1ab1-4798-8ee3-7ef1f5a59995", "dt": "2026-12-14T01:31:42.977Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600006, "type": "categorize", "namespace": 14, "title": "Category:Files from Gallica", "timestamp": 1797211901, "user": "editor-2", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903062}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "5f7ca23f-40e9-4df9-bd4d-44af65c839fe", "dt": "2026-12-14T01:31:43.061Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600007, "type": "categorize", "namespace": 14, "title": "Category:Books in the Bayerische Staatsbibliothek", "timestamp": 1797211901, "user": "editor-15", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903086}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "b1ef690b-c576-4a31-91c1-77c5fec2f354", "dt": "2026-12-14T01:31:43.085Z", "domain": "ja.wikipedia.org", "stream": "mediawiki.recentchange"}, "type": "log", "namespace": 2, "title": "User:editor-page-1", "timestamp": 1797211903, "user": "editor-21", "bot": false, "log_id": 8598304, "log_type": "thanks", "log_action": "thank", "server_name": "ja.wikipedia.org", "wiki": "jawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903103}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "7f7a9857-2d26-4f10-b979-ed51e66ffc1d", "dt": "2026-12-14T01:31:43.102Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600008, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211901, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903155}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e455f74e-905c-4134-84c1-91918d1cce30", "dt": "2026-12-14T01:31:43.154Z", "domain": "eu.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 60550659, "type": "new", "namespace": 0, "title": "Hauteskundeak Saint-Langis-lès-Mortagnen", "timestamp": 1797211902, "user": "editor-22", "bot": true, "minor": false, "patrolled": true, "length": {"new": 66}, "revision": {"new": 12259256}, "server_name": "eu.wikipedia.org", "wiki": "euwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903169}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "41ccf26a-aaef-4f4e-b09d-d049d8208024", "dt": "2026-12-14T01:31:43.168Z", "domain": "th.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 25912244, "type": "edit", "namespace": 0, "title": "สโมสรฟุตบอลเรกซัม", "timestamp": 1797211900, "user": "editor-23", "bot": false, "minor": false, "length": {"old": 42421, "new": 42722}, "revision": {"old": 13472437, "new": 13472441}, "server_name": "th.wikipedia.org", "wiki": "thwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903245}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "56df02a2-7e90-4d6a-9d08-8b23778828d9", "dt": "2026-12-14T01:31:43.244Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600009, "type": "edit", "namespace": 6, "title": "File:Number 223 (1 of 2) - DPLA - 36cc9798cb02d9da8aae642274537bd3 (page 505).jpg", "timestamp": 1797211902, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 1115, "new": 3932}, "revision": {"old": 1130251704, "new": 1316496767}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903253}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "bdaf801f-898d-469c-81d3-f50884c3fa56", "dt": "2026-12-14T01:31:43.252Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600010, "type": "edit", "namespace": 6, "title": "File:Immeuble 48 Rue Tolbiac 1 Rue Jean Colly - Paris XIII (FR75) - 2026-12-13 - 4.jpg", "timestamp": 1797211902, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 8612, "new": 9049}, "revision": {"old": 1316492676, "new": 1316496768}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903277}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8c741e87-1f91-4e87-a162-9cddb47c9e08", "dt": "2026-12-14T01:31:43.276Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600011, "type": "edit", "namespace": 6, "title": "File:Thwiktionary edit count.svg", "timestamp": 1797211902, "user": "editor-7", "bot": true, "minor": false, "patrolled": true, "length": {"old": 4798, "new": 4798}, "revision": {"old": 1316496754, "new": 1316496769}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903284}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e6c0d282-32bd-4f96-8f1a-c774fa0af961", "dt": "2026-12-14T01:31:43.283Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524101, "type": "new", "namespace": 0, "title": "sopat banan med någon", "timestamp": 1797211903, "user": "editor-24", "bot": true, "minor": false, "patrolled": true, "length": {"new": 165}, "revision": {"new": 38447314}, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903306}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "32fbd28a-a343-4f9a-92a9-b9c192434c9d", "dt": "2026-12-14T01:31:43.305Z", "domain": "ur.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 45343373, "type": "new", "namespace": 1, "title": "تبادلۂ خیال:برہ بنت رافع", "timestamp": 1797211902, "user": "editor-25", "bot": false, "minor": false, "patrolled": true, "length": {"new": 39}, "revision": {"new": 12439125}, "server_name": "ur.wikipedia.org", "wiki": "urwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903396}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "85024052-a840-4e96-9326-a393e3c3b3df", "dt": "2026-12-14T01:31:43.395Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600014, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211902, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903398}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "33df907f-29a5-49a2-ba41-775f1746316a", "dt": "2026-12-14T01:31:43.397Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600013, "type": "edit", "namespace": 6, "title": "File:PM roundtable discussion with US.jpg", "timestamp": 1797211903, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 3419, "new": 5439}, "revision": {"old": 1307721883, "new": 1316496772}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903398}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0af38e03-a7a9-4d0b-84a9-daf3a2214ddb", "dt": "2026-12-14T01:31:43.397Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600012, "type": "edit", "namespace": 6, "title": "File:Map of New Granada, Venezuela and Guiana. (with) Map of Peru, and Equador. (with) Map of the Argentine Confederation. Entered ... (IA dr map-of-new-granada-venezuela-and-guiana-with-map-of-peru-and-equador-2483044).jpg", "timestamp": 1797211902, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2915, "new": 2964}, "revision": {"old": 1286539909, "new": 1316496770}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903410}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "98304d7d-dc0b-44a5-83ee-9d63a29d36b6", "dt": "2026-12-14T01:31:43.409Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600015, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211902, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903481}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "fe9b0d13-0fff-41d8-9611-3fcf16cc6665", "dt": "2026-12-14T01:31:43.480Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600016, "type": "edit", "namespace": 6, "title": "File:North and South Carolina. (with) Plan of Charleston. (with) Map of Charleston Harbor. Entered ... 1870 by S. Augustus Mitchell (IA dr north-and-south-carolina-with-plan-of-charleston-with-map-of-charlest-2483023).jpg", "timestamp": 1797211902, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2414, "new": 2463}, "revision": {"old": 1272888285, "new": 1316496771}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903499}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "3c1fabd1-4a18-4b26-b821-df5a8d6f7bde", "dt": "2026-12-14T01:31:43.498Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600017, "type": "categorize", "namespace": 14, "title": "Category:Files from Gallica", "timestamp": 1797211902, "user": "editor-2", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903602}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "718d7737-025f-493e-9124-d18983c6f69b", "dt": "2026-12-14T01:31:43.601Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524102, "type": "categorize", "namespace": 14, "title": "Sokajy:soedoa", "timestamp": 1797211903, "user": "editor-24", "bot": true, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903614}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "48a6d15f-854b-4bcc-af67-1c25ff4aea52", "dt": "2026-12-14T01:31:43.613Z", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 354709661, "type": "categorize", "namespace": 14, "title": "تصنيف:أفلام درامية ألمانية غربية", "timestamp": 1797211899, "user": "editor-13", "bot": true, "server_name": "ar.wikipedia.org", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903618}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "53c2d192-4681-40c0-a686-1dcefcef61c9", "dt": "2026-12-14T01:31:43.617Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524103, "type": "categorize", "namespace": 14, "title": "Sokajy:Endriky ny matoanteny amin'ny teny soedoa", "timestamp": 1797211903, "user": "editor-24", "bot": true, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903623}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "1e5672b5-cbac-4e94-9186-751d0d4f1225", "dt": "2026-12-14T01:31:43.622Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600018, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (391 of 546).jpg", "timestamp": 1797211902, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255482, "new": 1316496773}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903633}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "78680ab6-7bb4-407b-8875-b9d104d97536", "dt": "2026-12-14T01:31:43.632Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524104, "type": "categorize", "namespace": 14, "title": "Sokajy:Pejy avy any amin'ny wikibolana anglisy", "timestamp": 1797211903, "user": "editor-24", "bot": true, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903676}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a2ed0713-c54f-4d86-a3a0-14fe6c64b90c", "dt": "2026-12-14T01:31:43.675Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600019, "type": "edit", "namespace": 6, "title": "File:Mapillary (osmplus org) 2026-03-22 15H30M32S083 (961674329519243 at TybMXImzDFCtowq2n645L0).jpg", "timestamp": 1797211903, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 6888, "new": 8065}, "revision": {"old": 1278632611, "new": 1316496775}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903726}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "457c3bf3-ea70-43a3-8712-59ea1178fba6", "dt": "2026-12-14T01:31:43.725Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600020, "type": "edit", "namespace": 6, "title": "File:Nalepkovo11Slovakia33.jpg", "timestamp": 1797211903, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 4771, "new": 6793}, "revision": {"old": 1274342380, "new": 1316496776}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903736}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "3cbadbe2-534d-4dfa-bf3c-5a785afd4ae0", "dt": "2026-12-14T01:31:43.735Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600021, "type": "edit", "namespace": 6, "title": "File:ISS059-E-105630 - View of Earth.jpg", "timestamp": 1797211903, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7263, "new": 9641}, "revision": {"old": 1098807067, "new": 1316496774}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903846}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cca3a8ef-4d9a-4655-9a36-f9b2078adcac", "dt": "2026-12-14T01:31:43.845Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897531, "type": "edit", "namespace": 0, "title": "The Lighthouse (2019 film)", "timestamp": 1797211895, "user": "editor-26", "bot": false, "minor": false, "length": {"old": 97228, "new": 97233}, "revision": {"old": 1390771033, "new": 1391392150}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903873}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "62160415-5aa5-45a5-a5c0-b8063ef2aad8", "dt": "2026-12-14T01:31:43.872Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600022, "type": "edit", "namespace": 6, "title": "File:P20230418AS-1272.jpg", "timestamp": 1797211903, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 10394, "new": 12421}, "revision": {"old": 1149780826, "new": 1316496777}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903889}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "bfa83fc2-ecc0-45db-8e81-14047406a760", "dt": "2026-12-14T01:31:43.888Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600024, "type": "edit", "namespace": 6, "title": "File:County map of Virginia and West Virginia. Drawn and engd. by W.H. Gamble, Phila. Entered ... 1870 by S. Augustus Mitchell (IA dr county-map-of-virginia-and-west-virginia-drawn-and-engd-by-wh-gamble-p-2483020).jpg", "timestamp": 1797211903, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2863, "new": 2912}, "revision": {"old": 1271151630, "new": 1316496779}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903904}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "173c2d55-0c65-4551-9fba-3c427ba15633", "dt": "2026-12-14T01:31:43.903Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600023, "type": "edit", "namespace": 6, "title": "File:Russia in Europe, Sweden and Norway. (with) Map of Denmark. (with) Map of Holland and Belgium. Entered ... 1870 by S. Augustus (IA dr russia-in-europe-sweden-and-norway-with-map-of-denmark-with-map-of-h-2483050).jpg", "timestamp": 1797211903, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2891, "new": 2940}, "revision": {"old": 1253009297, "new": 1316496778}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903941}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8752f187-50ac-4fa1-9331-3f2808d4e548", "dt": "2026-12-14T01:31:43.940Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600025, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211902, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903947}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "7e1939e8-e9df-45f2-a282-41e4c6e4f758", "dt": "2026-12-14T01:31:43.946Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600026, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211902, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211903990}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e1ff20e9-9768-4830-a6d4-326e561131f0", "dt": "2026-12-14T01:31:43.989Z", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 354709662, "type": "edit", "namespace": 4, "title": "ويكيبيديا:مسابقة ويكيبيديا العربية الكبرى/المقالات المقترحة/مقالات جديدة/تقانة", "timestamp": 1797211894, "user": "editor-27", "bot": false, "minor": false, "length": {"old": 97281, "new": 97505}, "revision": {"old": 78570066, "new": 78570526}, "server_name": "ar.wikipedia.org", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904000}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "488d242c-23ae-4c6a-b003-b9a7a5205611", "dt": "2026-12-14T01:31:43.999Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600027, "type": "edit", "namespace": 6, "title": "File:Southampton FC Women 2 Lewes FC Women 1 31 03 2024-180 (53624895704).jpg", "timestamp": 1797211903, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 9269, "new": 11296}, "revision": {"old": 1127364737, "new": 1316496780}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904018}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "2566c3ff-26fc-4897-87af-de33b404b51d", "dt": "2026-12-14T01:31:44.017Z", "domain": "es.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 355597665, "type": "edit", "namespace": 104, "title": "Anexo:Estadísticas del superclásico del fútbol peruano", "timestamp": 1797211902, "user": "editor-28", "bot": false, "minor": false, "length": {"old": 99491, "new": 99657}, "revision": {"old": 176737270, "new": 176737305}, "server_name": "es.wikipedia.org", "wiki": "eswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904017}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "79910158-8d89-4bdc-b255-09a44e1e02aa", "dt": "2026-12-14T01:31:44.016Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507871, "type": "new", "namespace": 0, "title": "Q142562094", "timestamp": 1797211903, "user": "editor-11", "bot": false, "minor": false, "patrolled": true, "length": {"new": 859}, "revision": {"new": 2582211689}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904019}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cf416dae-6bbf-49f6-a7e4-9a6cb63074d7", "dt": "2026-12-14T01:31:44.018Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897532, "type": "edit", "namespace": 0, "title": "Koki language", "timestamp": 1797211902, "user": "editor-1", "bot": true, "minor": true, "length": {"old": 2073, "new": 2076}, "revision": {"old": 1373279706, "new": 1391392164}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904108}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "15931147-c030-4a77-8edf-6020a2fbf377", "dt": "2026-12-14T01:31:44.107Z", "domain": "zh.wikisource.org", "stream": "mediawiki.recentchange"}, "id": 66781747, "type": "edit", "namespace": 0, "title": "人民日報/1949/05/19", "timestamp": 1797211903, "user": "editor-29", "bot": true, "minor": false, "length": {"old": 119667, "new": 119440}, "revision": {"old": 14191152, "new": 14192866}, "server_name": "zh.wikisource.org", "wiki": "zhwikisource"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904184}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "362ad63e-7df3-4b86-aec2-6693ee39784d", "dt": "2026-12-14T01:31:44.183Z", "domain": "eu.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 60550660, "type": "edit", "namespace": 0, "title": "Saint-Langis-lès-Mortagne", "timestamp": 1797211900, "user": "editor-22", "bot": true, "minor": false, "length": {"old": 5415, "new": 5497}, "revision": {"old": 11324182, "new": 12259255}, "server_name": "eu.wikipedia.org", "wiki": "euwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904280}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "fdc2ced7-535f-4176-bc8d-f417a896c08f", "dt": "2026-12-14T01:31:44.279Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600028, "type": "categorize", "namespace": 14, "title": "Category:Files from Gallica", "timestamp": 1797211902, "user": "editor-2", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904335}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "77740395-70a2-4d17-a78f-cb4fe6e57860", "dt": "2026-12-14T01:31:44.334Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600029, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211903, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904349}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d8635588-2310-4e14-a702-e37d893db176", "dt": "2026-12-14T01:31:44.348Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897533, "type": "edit", "namespace": 4, "title": "Wikipedia:Version 1.0 Editorial Team/Operation Majestic Titan (Phase IV) articles by quality log", "timestamp": 1797211903, "user": "editor-19", "bot": true, "minor": false, "length": {"old": 143, "new": 143}, "revision": {"old": 1391212087, "new": 1391392165}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904358}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d6d0ae15-9a47-4fa4-8753-1b75ae9c7afb", "dt": "2026-12-14T01:31:44.357Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507872, "type": "edit", "namespace": 0, "title": "Q14358031", "timestamp": 1797211904, "user": "editor-30", "bot": false, "minor": false, "patrolled": true, "length": {"old": 23416, "new": 23524}, "revision": {"old": 2525122841, "new": 2582211690}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904379}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "ceb0d70a-e576-4ee7-8688-85a9764b37ac", "dt": "2026-12-14T01:31:44.378Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600030, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211903, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904417}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a0b3a88d-0e0c-482f-848f-46590a45b6a7", "dt": "2026-12-14T01:31:44.416Z", "domain": "sk.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 22033450, "type": "edit", "namespace": 0, "title": "Zimné olympijské hry 1992", "timestamp": 1797211903, "user": "editor-17", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7191, "new": 7234}, "revision": {"old": 8393452, "new": 8447991}, "server_name": "sk.wikipedia.org", "wiki": "skwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904469}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "9b070f7b-5d18-463f-9505-ffb638eb7ae7", "dt": "2026-12-14T01:31:44.468Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507873, "type": "edit", "namespace": 0, "title": "Q97235456", "timestamp": 1797211904, "user": "editor-31", "bot": false, "minor": false, "patrolled": true, "length": {"old": 4922, "new": 6892}, "revision": {"old": 2557402885, "new": 2582211691}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904516}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0b12f89d-0f0d-4321-a507-bf0d92e843ec", "dt": "2026-12-14T01:31:44.515Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600031, "type": "edit", "namespace": 6, "title": "File:County map of Utah and Nevada. Drawn and engraved by W.H. Gamble, Philadelphia. Entered ... 1870 by S. Augustus Mitchell (IA dr county-map-of-utah-and-nevada-drawn-and-engraved-by-wh-gamble-philadelp-2483037).jpg", "timestamp": 1797211903, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 5416, "new": 5465}, "revision": {"old": 1272416028, "new": 1316496782}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904529}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "47c3d2d0-3965-4665-b865-27120e6d76b1", "dt": "2026-12-14T01:31:44.528Z", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 354709663, "type": "edit", "namespace": 0, "title": "رئيس حزب", "timestamp": 1797211903, "user": "editor-32", "bot": false, "minor": false, "length": {"old": 2745, "new": 2749}, "revision": {"old": 71905849, "new": 78570529}, "server_name": "ar.wikipedia.org", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904557}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0f1f770d-4442-417b-9baa-c36c371abc75", "dt": "2026-12-14T01:31:44.556Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600032, "type": "edit", "namespace": 6, "title": "File:Plan of Boston. (with) Map of the country around Boston showing also its harbor & islands. Entered ... 1870 by S. Augustus (IA dr plan-of-boston-with-map-of-the-country-around-boston-showing-also-its-ha-2483012).jpg", "timestamp": 1797211903, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2305, "new": 2354}, "revision": {"old": 1241050173, "new": 1316496783}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904596}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "b59d8f9a-d05f-40cf-9b12-e710bdaa471d", "dt": "2026-12-14T01:31:44.595Z", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 354709664, "type": "edit", "namespace": 0, "title": "فويسلاف دراغوفيتش", "timestamp": 1797211903, "user": "editor-13", "bot": true, "minor": false, "length": {"old": 1905, "new": 2002}, "revision": {"old": 78372809, "new": 78570530}, "server_name": "ar.wikipedia.org", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904598}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "f6cfb697-bda0-438b-b5ce-e7f911dbedf9", "dt": "2026-12-14T01:31:44.597Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507874, "type": "edit", "namespace": 0, "title": "Q4383682", "timestamp": 1797211904, "user": "editor-33", "bot": false, "minor": false, "patrolled": true, "length": {"old": 17166, "new": 17282}, "revision": {"old": 2564713200, "new": 2582211692}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904611}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "1b94e629-8ed4-4918-abd5-4b59f69a2dcf", "dt": "2026-12-14T01:31:44.610Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600033, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (392 of 546).jpg", "timestamp": 1797211903, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255489, "new": 1316496781}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904619}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "45451ca3-9e96-4038-abed-7c28e25cbf3c", "dt": "2026-12-14T01:31:44.618Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507875, "type": "edit", "namespace": 0, "title": "Q67505528", "timestamp": 1797211904, "user": "editor-34", "bot": false, "minor": false, "patrolled": true, "length": {"old": 14484, "new": 14850}, "revision": {"old": 2576794639, "new": 2582211693}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904744}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "082a6f24-0568-4282-a2cb-34ce4f948019", "dt": "2026-12-14T01:31:44.743Z", "domain": "es.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 355597666, "type": "edit", "namespace": 0, "title": "Ronald A. Hicks", "timestamp": 1797211903, "user": "editor-35", "bot": false, "minor": false, "length": {"old": 10356, "new": 10443}, "revision": {"old": 176737257, "new": 176737306}, "server_name": "es.wikipedia.org", "wiki": "eswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904841}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "4c8a1025-d6e7-4fe9-8688-aacc93e43677", "dt": "2026-12-14T01:31:44.840Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673260, "type": "new", "namespace": 0, "title": "çözülmeni", "timestamp": 1797211904, "user": "editor-5", "bot": false, "minor": false, "patrolled": true, "length": {"new": 93}, "revision": {"new": 6590251}, "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904918}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0db296a8-4026-4c4c-95fe-d520dc3a903a", "dt": "2026-12-14T01:31:44.917Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600034, "type": "edit", "namespace": 6, "title": "File:Map of Africa, showing its most recent discoveries. (with) Island of St. Helena. Constructed & engraved by W. Williams (IA dr map-of-africa-showing-its-most-recent-discoveries-with-island-of-st-he-2483058).jpg", "timestamp": 1797211904, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2547, "new": 2596}, "revision": {"old": 1260263343, "new": 1316496785}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904933}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "2b14af5e-a9cb-4a89-8b7e-b924c93329be", "dt": "2026-12-14T01:31:44.932Z", "domain": "fa.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 108656308, "type": "edit", "namespace": 0, "title": "کشاورزی ارگانیک گیاهی", "timestamp": 1797211903, "user": "editor-17", "bot": true, "minor": false, "patrolled": true, "length": {"old": 13156, "new": 13521}, "revision": {"old": 44467797, "new": 45224467}, "server_name": "fa.wikipedia.org", "wiki": "fawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904950}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "38897b0f-fa4a-4c84-a152-539999bc5c19", "dt": "2026-12-14T01:31:44.949Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600035, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211903, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904982}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "17730b17-0817-48e3-a71b-09daff11f87a", "dt": "2026-12-14T01:31:44.981Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897534, "type": "categorize", "namespace": 14, "title": "Category:Pages with deprecated parameters", "timestamp": 1797211902, "user": "editor-1", "bot": true, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904987}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "4d653800-9b20-4a47-a18e-b22d1448afa2", "dt": "2026-12-14T01:31:44.986Z", "domain": "it.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 372376941, "type": "edit", "namespace": 0, "title": "The Specials - Fuori dal comune", "timestamp": 1797211903, "user": "editor-36", "bot": false, "minor": false, "patrolled": false, "length": {"old": 5961, "new": 5992}, "revision": {"old": 147980658, "new": 153817658}, "server_name": "it.wikipedia.org", "wiki": "itwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211904994}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e00bd993-1a49-46ed-b9b3-659c1912b18f", "dt": "2026-12-14T01:31:44.993Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600036, "type": "edit", "namespace": 6, "title": "File:ISS059-E-105632 - View of Earth.jpg", "timestamp": 1797211904, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7263, "new": 9641}, "revision": {"old": 1098807078, "new": 1316496784}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905002}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "4e903551-3c25-4abb-85d2-935ddb2f3d50", "dt": "2026-12-14T01:31:45.001Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507876, "type": "new", "namespace": 0, "title": "Q142562095", "timestamp": 1797211904, "user": "editor-11", "bot": false, "minor": false, "patrolled": true, "length": {"new": 853}, "revision": {"new": 2582211694}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905031}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "83b5ecb1-0af4-4cf1-84db-db5ffc2bab32", "dt": "2026-12-14T01:31:45.030Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600038, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (393 of 546).jpg", "timestamp": 1797211904, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255494, "new": 1316496786}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905034}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "4543704d-d6f8-4843-8999-e63541947e77", "dt": "2026-12-14T01:31:45.033Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600037, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211903, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905076}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "fe36cea1-0a74-4ad0-a1bd-ffc833d1dda5", "dt": "2026-12-14T01:31:45.075Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054627, "type": "edit", "namespace": 1, "title": "Discussion:Dippenaaria luxurians", "timestamp": 1797211904, "user": "editor-37", "bot": false, "minor": false, "patrolled": true, "length": {"old": 79, "new": 74}, "revision": {"old": 180094759, "new": 242283407}, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905081}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "d41b302a-c9dc-4384-bff6-b12e9cdc79d3", "dt": "2026-12-14T01:31:45.080Z", "domain": "cs.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 71360675, "type": "edit", "namespace": 0, "title": "Emirates Towers", "timestamp": 1797211904, "user": "editor-17", "bot": true, "minor": false, "patrolled": true, "length": {"old": 3232, "new": 3275}, "revision": {"old": 26336318, "new": 26482984}, "server_name": "cs.wikipedia.org", "wiki": "cswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905088}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "9da2f375-96bc-4019-869a-d90d2fd2591a", "dt": "2026-12-14T01:31:45.087Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600039, "type": "edit", "namespace": 6, "title": "File:(Title Page to) Mitchell's new general atlas, containing maps of the various countries of the World, plans of cities, etc. (IA dr title-page-to-mitchells-new-general-atlas-containing-maps-of-the-variou-2483b).jpg", "timestamp": 1797211904, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 3008, "new": 3057}, "revision": {"old": 1261987386, "new": 1316496787}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905124}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e6629bac-33d8-4fda-bb85-3227805bd785", "dt": "2026-12-14T01:31:45.123Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673261, "type": "categorize", "namespace": 14, "title": "Kategori:Türkçe çekimli adlar", "timestamp": 1797211904, "user": "editor-5", "bot": false, "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905140}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "eb240198-3858-4613-999c-e25c79be8ae3", "dt": "2026-12-14T01:31:45.139Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600040, "type": "edit", "namespace": 6, "title": "File:Waldhorn from Hochgolling.jpg", "timestamp": 1797211904, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7883, "new": 9901}, "revision": {"old": 1271230513, "new": 1316496788}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905294}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "b0d63e11-8164-4c5c-b006-b2a2d68f07a6", "dt": "2026-12-14T01:31:45.293Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600041, "type": "edit", "namespace": 6, "title": "File:Mapillary (osmplus org) 2026-04-08 11H55M41S250 (1667966454232754 at S75l6jbxFu0pyVRIhJes8X).jpg", "timestamp": 1797211904, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 6893, "new": 8070}, "revision": {"old": 1202513511, "new": 1316496789}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905306}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "bef8a16d-a5f0-4f01-856f-ad3bc55f2fb7", "dt": "2026-12-14T01:31:45.305Z", "domain": "cs.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 71360676, "type": "edit", "namespace": 0, "title": "Emirates Stadium", "timestamp": 1797211902, "user": "editor-17", "bot": true, "minor": false, "patrolled": true, "length": {"old": 90974, "new": 91396}, "revision": {"old": 26341642, "new": 26482983}, "server_name": "cs.wikipedia.org", "wiki": "cswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905308}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cc096545-5c45-403c-aa82-79a7fa2dd217", "dt": "2026-12-14T01:31:45.307Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673262, "type": "log", "namespace": 0, "title": "bakım ünitesine", "timestamp": 1797211905, "user": "editor-5", "bot": false, "log_id": 2142235, "log_type": "delete", "log_action": "delete", "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905308}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e72dec75-0dcb-4e0a-9c10-ea3e195d89b7", "dt": "2026-12-14T01:31:45.307Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673263, "type": "log", "namespace": 0, "title": "bakım üniteleri", "timestamp": 1797211905, "user": "editor-5", "bot": false, "log_id": 2142238, "log_type": "delete", "log_action": "delete", "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905310}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "1d1ec1a8-da3a-4d5c-a1ba-d216496f4405", "dt": "2026-12-14T01:31:45.309Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673264, "type": "log", "namespace": 0, "title": "bakım ünitesinin", "timestamp": 1797211905, "user": "editor-5", "bot": false, "log_id": 2142236, "log_type": "delete", "log_action": "delete", "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905315}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "606dcc67-e42a-4889-b011-1946163df4d5", "dt": "2026-12-14T01:31:45.314Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673265, "type": "log", "namespace": 0, "title": "bakım ünitesinde", "timestamp": 1797211905, "user": "editor-5", "bot": false, "log_id": 2142233, "log_type": "delete", "log_action": "delete", "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905324}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "2fdc4843-5e49-49d9-844f-b235aebeb5a6", "dt": "2026-12-14T01:31:45.323Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673266, "type": "log", "namespace": 0, "title": "bakım ünitesini", "timestamp": 1797211905, "user": "editor-5", "bot": false, "log_id": 2142234, "log_type": "delete", "log_action": "delete", "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905336}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cf39a4f0-3de7-4a8e-9b2a-fe25f55be651", "dt": "2026-12-14T01:31:45.335Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600043, "type": "categorize", "namespace": 14, "title": "Category:Files from Gallica", "timestamp": 1797211903, "user": "editor-2", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905340}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "9bf1772f-74f3-4d25-b39a-52c98cb899bc", "dt": "2026-12-14T01:31:45.339Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600042, "type": "edit", "namespace": 6, "title": "File:VP-BHI (4960783236) (2).jpg", "timestamp": 1797211904, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7831, "new": 9854}, "revision": {"old": 1162252018, "new": 1316496790}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905358}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8a434125-30b2-4ae9-ac93-09e434597e3f", "dt": "2026-12-14T01:31:45.357Z", "domain": "tr.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 13673267, "type": "log", "namespace": 0, "title": "bakım ünitesinden", "timestamp": 1797211905, "user": "editor-5", "bot": false, "log_id": 2142237, "log_type": "delete", "log_action": "delete", "server_name": "tr.wiktionary.org", "wiki": "trwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905373}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "777eb902-07c3-4cbc-a695-a930dae811e4", "dt": "2026-12-14T01:31:45.372Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600044, "type": "edit", "namespace": 6, "title": "File:Piesling-2008-09-03-Ghetto.JPG", "timestamp": 1797211904, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 4503, "new": 6523}, "revision": {"old": 1252139820, "new": 1316496791}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905394}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "54148d3e-68b1-4085-bd99-cd43523386d5", "dt": "2026-12-14T01:31:45.393Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897535, "type": "edit", "namespace": 2, "title": "User:editor-page-2", "timestamp": 1797211904, "user": "editor-38", "bot": false, "minor": false, "length": {"old": 8168, "new": 8160}, "revision": {"old": 1391388903, "new": 1391392166}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905409}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e9b6b056-5409-428b-8913-f8377cb81935", "dt": "2026-12-14T01:31:45.408Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600045, "type": "edit", "namespace": 6, "title": "File:Worthens new geological map of Illinois. Prepared expressly for Campbell's Illinois atlas. (Drawn by R.A. Campbell and H.F. (IA dr worthens-new-geological-map-of-illinois-prepared-expressly-for-campbells-2483089).jpg", "timestamp": 1797211904, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 3042, "new": 3091}, "revision": {"old": 1282847799, "new": 1316496792}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905430}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "134389f0-d4bb-4e5b-91c4-77fcc7befd1e", "dt": "2026-12-14T01:31:45.429Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600046, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211904, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905479}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "052da832-7fc1-49e6-8f18-520ba41f3a47", "dt": "2026-12-14T01:31:45.478Z", "domain": "sk.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 22033451, "type": "edit", "namespace": 0, "title": "Zimné olympijské hry 1994", "timestamp": 1797211904, "user": "editor-17", "bot": true, "minor": false, "patrolled": true, "length": {"old": 5824, "new": 5867}, "revision": {"old": 8089850, "new": 8447992}, "server_name": "sk.wikipedia.org", "wiki": "skwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905515}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "04df5cc4-7ba2-4118-9c75-79d5a9791350", "dt": "2026-12-14T01:31:45.514Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524105, "type": "new", "namespace": 0, "title": "antinecrotic", "timestamp": 1797211905, "user": "editor-24", "bot": true, "minor": false, "patrolled": true, "length": {"new": 182}, "revision": {"new": 38447315}, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905526}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e33b9421-7d0b-4fc5-953c-3f77c920ea46", "dt": "2026-12-14T01:31:45.525Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897536, "type": "edit", "namespace": 0, "title": "Long Phuri language", "timestamp": 1797211903, "user": "editor-1", "bot": true, "minor": true, "length": {"old": 2305, "new": 2310}, "revision": {"old": 1373279713, "new": 1391392167}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905545}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "151a5efb-3138-4bf5-ad18-abf8d27f0bee", "dt": "2026-12-14T01:31:45.544Z", "domain": "ceb.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 128376693, "type": "edit", "namespace": 0, "title": "Kūh-e Kolāh Sīāh (bukid sa Ostān-e Khorāsān-e Jonūbī)", "timestamp": 1797211903, "user": "editor-39", "bot": true, "minor": false, "length": {"old": 6373, "new": 6389}, "revision": {"old": 31822544, "new": 37583417}, "server_name": "ceb.wikipedia.org", "wiki": "cebwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905562}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8db5dd80-128d-45c5-b751-28444a5bdd46", "dt": "2026-12-14T01:31:45.561Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507877, "type": "edit", "namespace": 0, "title": "Q142462031", "timestamp": 1797211905, "user": "editor-40", "bot": false, "minor": false, "patrolled": false, "length": {"old": 1670, "new": 2108}, "revision": {"old": 2581427406, "new": 2582211695}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905600}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cbf389e6-6f97-4e48-8932-ed780d1d3ec5", "dt": "2026-12-14T01:31:45.599Z", "domain": "eu.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 60550661, "type": "new", "namespace": 106, "title": "Zerrenda:Hauteskundeak Saint-Léger-sur-Sarthen", "timestamp": 1797211903, "user": "editor-22", "bot": true, "minor": false, "patrolled": true, "length": {"new": 1143}, "revision": {"new": 12259257}, "server_name": "eu.wikipedia.org", "wiki": "euwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905610}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "69305c93-40d9-45ba-8b37-778377ccd7ea", "dt": "2026-12-14T01:31:45.609Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054628, "type": "categorize", "namespace": 14, "title": "Catégorie:Article d'avancement BD/Liste complète", "timestamp": 1797211904, "user": "editor-37", "bot": false, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905621}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "4992659d-b851-4ad4-9493-d8ce3df79ec7", "dt": "2026-12-14T01:31:45.620Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600047, "type": "edit", "namespace": 6, "title": "File:Northwestern America showing the territory ceded by Russia to the United States. Reduced from the map published by the (IA dr northwestern-america-showing-the-territory-ceded-by-russia-to-the-united-st-2483041).jpg", "timestamp": 1797211904, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2973, "new": 3022}, "revision": {"old": 1276256726, "new": 1316496793}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905630}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "93ec5cce-ada6-4185-b4d7-bd223a7d7545", "dt": "2026-12-14T01:31:45.629Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054629, "type": "categorize", "namespace": 14, "title": "Catégorie:Article du projet Afrique du Sud d'avancement BD", "timestamp": 1797211904, "user": "editor-37", "bot": false, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905634}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "1e063dcd-57d3-4c1f-9223-a29db7cbbd9a", "dt": "2026-12-14T01:31:45.633Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600048, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211904, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905650}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "67ea7e35-2f21-4d7e-ac17-ee648d9f1c42", "dt": "2026-12-14T01:31:45.649Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054630, "type": "categorize", "namespace": 14, "title": "Catégorie:Article du projet Arachnologie d'avancement BD", "timestamp": 1797211904, "user": "editor-37", "bot": false, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905651}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "6d013c54-34da-4cc7-8020-caeb5ac88f47", "dt": "2026-12-14T01:31:45.650Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054634, "type": "edit", "namespace": 0, "title": "Luigi Domenico Carbonara", "timestamp": 1797211904, "user": "editor-41", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4249, "new": 4221}, "revision": {"old": 241949029, "new": 242283408}, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905667}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8518751f-7304-4902-ac72-f17bc05e9601", "dt": "2026-12-14T01:31:45.666Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054631, "type": "categorize", "namespace": 14, "title": "Catégorie:Article d'avancement ébauche/Liste complète", "timestamp": 1797211904, "user": "editor-37", "bot": false, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905672}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "2a0a4aa0-871f-45f7-be9c-9ff9eafd3cdb", "dt": "2026-12-14T01:31:45.671Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600049, "type": "categorize", "namespace": 14, "title": "Category:Files from Gallica", "timestamp": 1797211904, "user": "editor-2", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905687}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "59bbd65c-8942-4bff-8ed1-eb5c441536fc", "dt": "2026-12-14T01:31:45.686Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054632, "type": "categorize", "namespace": 14, "title": "Catégorie:Article du projet Afrique du Sud d'avancement ébauche", "timestamp": 1797211904, "user": "editor-37", "bot": false, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905707}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "eb27b770-6b0f-4554-819d-d23dd168b0e3", "dt": "2026-12-14T01:31:45.706Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054633, "type": "categorize", "namespace": 14, "title": "Catégorie:Article du projet Arachnologie d'avancement ébauche", "timestamp": 1797211904, "user": "editor-37", "bot": false, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905730}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a8db2993-3025-43d8-bf9c-18cea53ba3f0", "dt": "2026-12-14T01:31:45.729Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600050, "type": "edit", "namespace": 6, "title": "File:Õppus Põhjakonn 24 Indrek Jurtšenko (1) (53655536972).jpg", "timestamp": 1797211905, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 8765, "new": 10792}, "revision": {"old": 1213408434, "new": 1316496795}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905798}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a108b4b3-8a7f-4a7c-aacc-f2c5211474b8", "dt": "2026-12-14T01:31:45.797Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524106, "type": "categorize", "namespace": 14, "title": "Sokajy:anglisy", "timestamp": 1797211905, "user": "editor-24", "bot": true, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905823}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "1dccfea1-d915-4a75-98bc-c777f5bc330d", "dt": "2026-12-14T01:31:45.822Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600051, "type": "edit", "namespace": 6, "title": "File:ISS059-E-105638 - View of Earth.jpg", "timestamp": 1797211905, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7263, "new": 9641}, "revision": {"old": 1098807121, "new": 1316496794}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905826}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "9265262e-84e0-4747-884c-d23f1fa066bf", "dt": "2026-12-14T01:31:45.825Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524107, "type": "categorize", "namespace": 14, "title": "Sokajy:Mpamaritra amin'ny teny anglisy", "timestamp": 1797211905, "user": "editor-24", "bot": true, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905844}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "95878805-84bc-4a85-8fc2-fe85f3ecfb4c", "dt": "2026-12-14T01:31:45.843Z", "domain": "it.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 372376942, "type": "edit", "namespace": 0, "title": "Deen Castronovo", "timestamp": 1797211904, "user": "editor-42", "bot": false, "minor": false, "patrolled": true, "length": {"old": 11502, "new": 11541}, "revision": {"old": 153811532, "new": 153817659}, "server_name": "it.wikipedia.org", "wiki": "itwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905844}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e8c4e528-28f4-4189-9fc0-be3600f8524f", "dt": "2026-12-14T01:31:45.843Z", "domain": "mg.wiktionary.org", "stream": "mediawiki.recentchange"}, "id": 75524108, "type": "categorize", "namespace": 14, "title": "Sokajy:Pejy avy any amin'ny wikibolana anglisy", "timestamp": 1797211905, "user": "editor-24", "bot": true, "server_name": "mg.wiktionary.org", "wiki": "mgwiktionary"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905883}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "dfcc2b2b-318d-4255-89fa-10c80a666b29", "dt": "2026-12-14T01:31:45.882Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600052, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211904, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211905905}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "88b886f2-2ede-452a-b4b3-d48b4b19b9c2", "dt": "2026-12-14T01:31:45.904Z", "domain": "ar.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 354709665, "type": "categorize", "namespace": 14, "title": "تصنيف:لاعبو كرة قدم مغتربون من صربيا والجبل الأسود", "timestamp": 1797211903, "user": "editor-13", "bot": true, "server_name": "ar.wikipedia.org", "wiki": "arwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906046}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "c65fe574-1a33-4904-bb73-d424e9466df5", "dt": "2026-12-14T01:31:46.045Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600054, "type": "edit", "namespace": 6, "title": "File:Map of France, Spain and Portugal. (with) Switzerland in cantons. (with) Island of Corsica. Drawn & engraved by W.H. Gamble. (IA dr map-of-france-spain-and-portugal-with-switzerland-in-cantons-with-is-2483049).jpg", "timestamp": 1797211905, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2467, "new": 2516}, "revision": {"old": 1268656395, "new": 1316496798}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906047}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "720fad9c-f005-40a9-9e07-c8eddd18e553", "dt": "2026-12-14T01:31:46.046Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600053, "type": "edit", "namespace": 6, "title": "File:Map of the United States and territories. Together with Canada etc. (with) Island of Newfoundland. Constructed & engraved by W. (IA dr map-of-the-united-states-and-territories-together-with-canada-c-with-i-2483008).jpg", "timestamp": 1797211905, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2506, "new": 2555}, "revision": {"old": 1252541669, "new": 1316496797}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906099}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "ccd4d11a-8bd6-443d-a015-4759f24b98ab", "dt": "2026-12-14T01:31:46.098Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600055, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211904, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906101}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "2a614cf2-85e3-4030-bc26-26d16b31ca61", "dt": "2026-12-14T01:31:46.100Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600056, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (394 of 546).jpg", "timestamp": 1797211905, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255500, "new": 1316496796}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906110}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "818461ad-b12f-4dcf-b902-0f1371c2c655", "dt": "2026-12-14T01:31:46.109Z", "domain": "ko.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 97504963, "type": "edit", "namespace": 0, "title": "라리가 2026-27 경기 일정", "timestamp": 1797211903, "user": "editor-43", "bot": false, "minor": false, "length": {"old": 82561, "new": 82933}, "revision": {"old": 42985228, "new": 42986807}, "server_name": "ko.wikipedia.org", "wiki": "kowiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906156}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "c8f51b47-091a-4a32-b27c-58aad0e84eec", "dt": "2026-12-14T01:31:46.155Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507878, "type": "new", "namespace": 0, "title": "Q142562096", "timestamp": 1797211905, "user": "editor-11", "bot": false, "minor": false, "patrolled": true, "length": {"new": 843}, "revision": {"new": 2582211696}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906175}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "1524801f-31ee-4f21-a7aa-44311dea6790", "dt": "2026-12-14T01:31:46.174Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507879, "type": "edit", "namespace": 0, "title": "Q142561264", "timestamp": 1797211905, "user": "editor-44", "bot": false, "minor": false, "patrolled": true, "length": {"old": 10370, "new": 10799}, "revision": {"old": 2582211606, "new": 2582211697}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906191}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8e46ff51-6f61-4a51-8bd6-f187f1618398", "dt": "2026-12-14T01:31:46.190Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600057, "type": "edit", "namespace": 6, "title": "File:Frankreich, 2. Kaiserreich, Napoleon III. 1853, Inventarnummer 3.2. 6358.jpg", "timestamp": 1797211905, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 669, "new": 2540}, "revision": {"old": 1316439712, "new": 1316496800}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906209}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "730b9580-3636-427d-b2a8-a908c7a23d83", "dt": "2026-12-14T01:31:46.208Z", "domain": "sw.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 5297104, "type": "edit", "namespace": 0, "title": "Cheryl Crazy Bull", "timestamp": 1797211905, "user": "editor-45", "bot": true, "minor": true, "length": {"old": 1318, "new": 1326}, "revision": {"old": 1599082, "new": 1644439}, "server_name": "sw.wikipedia.org", "wiki": "swwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906391}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "08af8fee-cdcd-43e5-ade0-08000575bc7c", "dt": "2026-12-14T01:31:46.390Z", "domain": "fr.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 589054635, "type": "edit", "namespace": 102, "title": "Projet:Culture sourde/Évaluation/Statistiques détaillées", "timestamp": 1797211905, "user": "editor-46", "bot": true, "minor": false, "patrolled": true, "length": {"old": 301, "new": 301}, "revision": {"old": 242090282, "new": 242283409}, "server_name": "fr.wikipedia.org", "wiki": "frwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906477}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e30e370a-fafd-451b-b5f7-2bfef3cee258", "dt": "2026-12-14T01:31:46.476Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600058, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211905, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906489}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "aed07431-85f1-4654-8457-3cbc2946329f", "dt": "2026-12-14T01:31:46.488Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600059, "type": "log", "namespace": 6, "title": "File:Cvwikibooks edit count.svg", "timestamp": 1797211905, "user": "editor-7", "bot": true, "log_id": 413701758, "log_type": "upload", "log_action": "overwrite", "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906542}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "7272b364-1051-4dc0-bae8-11c85b6aadf4", "dt": "2026-12-14T01:31:46.541Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600060, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211905, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906558}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "614468a7-6e5d-4925-8d11-9033a5d5106c", "dt": "2026-12-14T01:31:46.557Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897537, "type": "categorize", "namespace": 14, "title": "Category:Pages with deprecated parameters", "timestamp": 1797211903, "user": "editor-1", "bot": true, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906587}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "71eecb7e-4ab8-4ded-85a4-96d2664cd967", "dt": "2026-12-14T01:31:46.586Z", "domain": "zh.wikisource.org", "stream": "mediawiki.recentchange"}, "id": 66781748, "type": "edit", "namespace": 0, "title": "人民日報/1949/05/20", "timestamp": 1797211906, "user": "editor-29", "bot": true, "minor": false, "length": {"old": 122662, "new": 122400}, "revision": {"old": 14191153, "new": 14192867}, "server_name": "zh.wikisource.org", "wiki": "zhwikisource"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906603}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "e41ca7b7-2fb8-4a66-b6f8-2e077a0a3783", "dt": "2026-12-14T01:31:46.602Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897538, "type": "edit", "namespace": 0, "title": "Kenoza Lake, New York", "timestamp": 1797211905, "user": "editor-47", "bot": false, "minor": false, "length": {"old": 3784, "new": 3865}, "revision": {"old": 1378263975, "new": 1391392169}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906619}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0ada2323-d1f1-460e-9463-92d757ecb007", "dt": "2026-12-14T01:31:46.618Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600061, "type": "edit", "namespace": 6, "title": "File:County map of Nova Scotia, New Brunswick, Cape Breton Id. and Pr. Edward's Id. Entered ... 1870 by S. Augustus Mitchell (IA dr county-map-of-nova-scotia-new-brunswick-cape-breton-id-and-pr-edwards-2483005).jpg", "timestamp": 1797211905, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2887, "new": 2936}, "revision": {"old": 1268172287, "new": 1316496801}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906645}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a2923f19-599d-4cff-a45e-bb69d7a2381b", "dt": "2026-12-14T01:31:46.644Z", "domain": "eu.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 60550662, "type": "categorize", "namespace": 14, "title": "Kategoria:Orneko hauteskundeak udalerriaren arabera", "timestamp": 1797211903, "user": "editor-22", "bot": true, "server_name": "eu.wikipedia.org", "wiki": "euwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906674}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "56ca9323-a8ea-49e3-959a-3db46ae94400", "dt": "2026-12-14T01:31:46.673Z", "domain": "ceb.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 128376694, "type": "categorize", "namespace": 14, "title": "Kategoriya:CS1 maint: unflagged free DOI", "timestamp": 1797211903, "user": "editor-39", "bot": true, "server_name": "ceb.wikipedia.org", "wiki": "cebwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906713}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "c69f7432-ea0e-4071-a53b-a5ad84c78ee3", "dt": "2026-12-14T01:31:46.712Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507880, "type": "edit", "namespace": 0, "title": "Q109495411", "timestamp": 1797211906, "user": "editor-48", "bot": false, "minor": false, "patrolled": true, "length": {"old": 13724, "new": 13823}, "revision": {"old": 2519100461, "new": 2582211698}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906721}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "7501a13f-6f09-4866-b7c0-c96d5643ee9f", "dt": "2026-12-14T01:31:46.720Z", "domain": "pt.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 147292521, "type": "edit", "namespace": 1, "title": "Discussão:Primeiro-ministro de Israel", "timestamp": 1797211906, "user": "editor-49", "bot": false, "minor": true, "patrolled": true, "length": {"old": 41, "new": 48}, "revision": {"old": 61179723, "new": 73709970}, "server_name": "pt.wikipedia.org", "wiki": "ptwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906752}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "0135541f-35f0-4791-8185-90f2e9f4c9c1", "dt": "2026-12-14T01:31:46.751Z", "domain": "cy.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 37354772, "type": "edit", "namespace": 0, "title": "Emden, Illinois", "timestamp": 1797211904, "user": "editor-17", "bot": true, "minor": false, "length": {"old": 7343, "new": 7421}, "revision": {"old": 16057128, "new": 16062996}, "server_name": "cy.wikipedia.org", "wiki": "cywiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906751}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "58f490b2-5d9a-46f8-b544-c71cf1a4382d", "dt": "2026-12-14T01:31:46.750Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600062, "type": "edit", "namespace": 6, "title": "File:A new map of Palestine or the Holy Land. (with) Modern Jerusalem. Drawn and engraved by W.H. Gamble, Philada. Entered ... 1867 (IA dr a-new-map-of-palestine-or-the-holy-land-with-modern-jerusalem-drawn-and-2483055).jpg", "timestamp": 1797211905, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2905, "new": 2954}, "revision": {"old": 1255695322, "new": 1316496802}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906775}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "f05abefa-0726-4a99-98a0-49ff73386ce9", "dt": "2026-12-14T01:31:46.774Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600063, "type": "edit", "namespace": 6, "title": "File:Mosenstraße bella época dresde.jpg", "timestamp": 1797211906, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 1809, "new": 3830}, "revision": {"old": 1181687785, "new": 1316496804}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906790}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "8b130bf8-17d3-4c59-b786-701a701b3fa4", "dt": "2026-12-14T01:31:46.789Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600064, "type": "categorize", "namespace": 14, "title": "Category:Files from Gallica", "timestamp": 1797211905, "user": "editor-2", "bot": true, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906835}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "916bd264-b392-4ec5-baa8-3d48aadbe1c6", "dt": "2026-12-14T01:31:46.834Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600065, "type": "edit", "namespace": 6, "title": "File:Mapillary (osmplus org) 2026-04-08 12H18M48S250 (767849792931038 at qerzuSI2M5tE1WXYjbFTfl).jpg", "timestamp": 1797211906, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 6888, "new": 8065}, "revision": {"old": 1202994364, "new": 1316496806}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906894}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "664d1e45-c50f-443f-bd88-0534e8e2c7ea", "dt": "2026-12-14T01:31:46.893Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600066, "type": "edit", "namespace": 6, "title": "File:Kokosovce11Slovakia25.jpg", "timestamp": 1797211906, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 6286, "new": 8309}, "revision": {"old": 1273931095, "new": 1316496807}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906903}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "9e666688-0672-4588-8fb4-c998107acf0b", "dt": "2026-12-14T01:31:46.902Z", "domain": "sk.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 22033452, "type": "edit", "namespace": 0, "title": "Zimné olympijské hry 1998", "timestamp": 1797211905, "user": "editor-17", "bot": true, "minor": false, "patrolled": true, "length": {"old": 5505, "new": 5742}, "revision": {"old": 8434216, "new": 8447993}, "server_name": "sk.wikipedia.org", "wiki": "skwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906928}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a8b29ef8-8c87-4bc5-91d5-8412150e9acf", "dt": "2026-12-14T01:31:46.927Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600067, "type": "edit", "namespace": 6, "title": "File:ISS059-E-105639 - View of Earth.jpg", "timestamp": 1797211906, "user": "editor-9", "bot": true, "minor": false, "patrolled": true, "length": {"old": 7263, "new": 9641}, "revision": {"old": 1098807095, "new": 1316496805}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906948}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "a53baf27-91b3-4c1e-aefd-3d3bcde455d2", "dt": "2026-12-14T01:31:46.947Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600068, "type": "edit", "namespace": 6, "title": "File:Haymanota Abaw ou la Foi des Pères. - btv1b525068816 (395 of 546).jpg", "timestamp": 1797211905, "user": "editor-2", "bot": true, "minor": true, "patrolled": true, "length": {"old": 4199, "new": 4195}, "revision": {"old": 1308255506, "new": 1316496803}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211906973}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cab5a36f-9ccd-441d-b1c7-8910cf1920ec", "dt": "2026-12-14T01:31:46.972Z", "domain": "en.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 2100897539, "type": "edit", "namespace": 2, "title": "User:editor-page-3", "timestamp": 1797211905, "user": "editor-50", "bot": false, "minor": false, "length": {"old": 11323, "new": 13170}, "revision": {"old": 1390286304, "new": 1391392168}, "server_name": "en.wikipedia.org", "wiki": "enwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907044}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "7ec80310-545e-4881-92c4-0505228f1ee3", "dt": "2026-12-14T01:31:47.043Z", "domain": "auth.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 355597667, "type": "log", "namespace": 2, "title": "User:editor-page-4", "timestamp": 1797211906, "user": "editor-51", "bot": false, "log_id": 29288892, "log_type": "newusers", "log_action": "create", "server_name": "auth.wikimedia.org", "wiki": "eswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907078}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "95e4901a-75f7-4a61-8697-cd22df16a0b5", "dt": "2026-12-14T01:31:47.077Z", "domain": "www.wikidata.org", "stream": "mediawiki.recentchange"}, "id": 2663507881, "type": "new", "namespace": 0, "title": "Q142562097", "timestamp": 1797211906, "user": "editor-11", "bot": false, "minor": false, "patrolled": true, "length": {"new": 839}, "revision": {"new": 2582211699}, "server_name": "www.wikidata.org", "wiki": "wikidatawiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907190}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "96bc808a-cb68-4b90-988c-7947fba930bd", "dt": "2026-12-14T01:31:47.189Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600069, "type": "edit", "namespace": 6, "title": "File:VP 2008 08 03 (2730667474).jpg", "timestamp": 1797211906, "user": "editor-3", "bot": true, "minor": false, "patrolled": true, "length": {"old": 9153, "new": 11176}, "revision": {"old": 1098168548, "new": 1316496808}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907228}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "aa9bbd21-52db-4905-b411-6d29eb3cf614", "dt": "2026-12-14T01:31:47.227Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600071, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211905, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907229}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "7c42b49a-a824-457f-8ce3-b52e5788f50e", "dt": "2026-12-14T01:31:47.228Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600070, "type": "edit", "namespace": 6, "title": "File:Map of Mexico, Central America, and the West Indies. (with) Map of the island of Cuba. (with) Map of the island of Jamaica. (IA dr map-of-mexico-central-america-and-the-west-indies-with-map-of-the-isla-2483042).jpg", "timestamp": 1797211906, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2602, "new": 2651}, "revision": {"old": 1278399566, "new": 1316496809}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907230}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "84ce7007-135d-457e-b22b-89ed0300d0a1", "dt": "2026-12-14T01:31:47.229Z", "domain": "he.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 93280453, "type": "edit", "namespace": 0, "title": "הבחירות הפרלמנטריות במצרים 2011–2012", "timestamp": 1797211905, "user": "editor-52", "bot": false, "minor": false, "patrolled": false, "length": {"old": 32577, "new": 32587}, "revision": {"old": 44078904, "new": 44385817}, "server_name": "he.wikipedia.org", "wiki": "hewiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907244}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "cb117e3f-588e-4940-a81b-d63071b63e37", "dt": "2026-12-14T01:31:47.243Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600072, "type": "edit", "namespace": 6, "title": "File:County map of the states of Iowa and Missouri. Drawn and engraved by W.H. Gamble. Entered ... 1870 by S. Augustus Mitchell (IA dr county-map-of-the-states-of-iowa-and-missouri-drawn-and-engraved-by-wh-g-2483032).jpg", "timestamp": 1797211906, "user": "editor-10", "bot": false, "minor": false, "patrolled": false, "length": {"old": 2893, "new": 2942}, "revision": {"old": 1248529215, "new": 1316496810}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907268}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "b48f8fce-230d-4c01-b2a1-725792fe3fdb", "dt": "2026-12-14T01:31:47.267Z", "domain": "it.wikipedia.org", "stream": "mediawiki.recentchange"}, "id": 372376943, "type": "categorize", "namespace": 14, "title": "Categoria:Morti a Scottsdale (Arizona)", "timestamp": 1797211904, "user": "editor-42", "bot": false, "server_name": "it.wikipedia.org", "wiki": "itwiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907289}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "f1565baf-79c1-46ea-9133-54ab5a5def8d", "dt": "2026-12-14T01:31:47.288Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600073, "type": "edit", "namespace": 6, "title": "File:Cvwikibooks edit count.svg", "timestamp": 1797211906, "user": "editor-7", "bot": true, "minor": false, "patrolled": true, "length": {"old": 5646, "new": 5646}, "revision": {"old": 1316496799, "new": 1316496812}, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
+event: message
+id: [{"topic":"eqiad.mediawiki.recentchange","partition":0,"offset":-1},{"topic":"codfw.mediawiki.recentchange","partition":0,"timestamp":1797211907306}]
+data: {"$schema": "/mediawiki/recentchange/1.0.0", "meta": {"id": "6459130a-5468-4307-8749-6baa419f8804", "dt": "2026-12-14T01:31:47.305Z", "domain": "commons.wikimedia.org", "stream": "mediawiki.recentchange"}, "id": 3564600074, "type": "categorize", "namespace": 14, "title": "Category:Mitchell's New General Atlas (1870)", "timestamp": 1797211905, "user": "editor-10", "bot": false, "server_name": "commons.wikimedia.org", "wiki": "commonswiki"}
+
