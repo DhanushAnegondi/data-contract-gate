@@ -1,7 +1,10 @@
 import argparse
 import os
+import re
 import sys
 import time
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import psycopg
@@ -20,19 +23,15 @@ from obskit import (
     resolve,
     violation_rate,
 )
+from wikistream.landing import MS_HOUR
+from wikistream.schemas import load_contract, v1_dir
 
 POLL_S = 60
 WINDOW = timedelta(minutes=5)
 NEWEST_LOOKBACK = timedelta(days=1)
 GAP_LOOKBACK_HOURS = 48
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
-MS_PER_HOUR = 3_600_000
-HOURLY_FINAL_AFTER_MS = 75 * 60_000
-# SLAs copied from the contract slaProperties; DLQ_DEPTH_MAX has no source, the owner sets it
-FRESHNESS_MAX_S = 300
-NULL_USER_MAX_PCT = 1.0
-VIOLATION_WARN_PCT = 0.1
-DLQ_TRIAGE_MAX_S = 86_400
+SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86_400}
 DLQ_DEPTH_MAX = 1_000
 OWNER = "platform-obs"
 CLEAN = "rc.clean"
@@ -48,11 +47,39 @@ SEVERITY = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class Limits:
+    freshness_s: int
+    null_user_pct: float
+    violation_warn_pct: float
+    dlq_triage_s: int
+    final_after_ms: int
+
+
+def limits(contract: dict) -> Limits:
+    sla = {s["property"]: s for s in contract["slaProperties"]}
+    user = next(p for t in contract["schema"] for p in t["properties"] if p["name"] == "user")
+    nulls = next(q for q in user["quality"] if q["metric"] == "nullValues")
+    return Limits(
+        _seconds(sla["latency"]),
+        float(nulls["mustBeLessOrEqualTo"]),
+        float(sla["warnViolationRate"]["value"]),
+        _seconds(sla["dlqTriage"]),
+        _seconds(sla["timeOfAvailability"]) * 1000,
+    )
+
+
+def _seconds(sla: dict) -> int:
+    after_hour = re.fullmatch(r"H\+(\d+)([smhd])", str(sla["value"]))
+    value, unit = after_hour.groups() if after_hour else (sla["value"], sla["unit"])
+    return int(value) * SECONDS[unit]
+
+
 def _ms(moment: datetime) -> int:
     return (moment - EPOCH) // timedelta(milliseconds=1)
 
 
-def collect(conn: psycopg.Connection, now: datetime) -> list[Result]:
+def collect(conn: psycopg.Connection, now: datetime, limit: Limits) -> list[Result]:
     now_ms = _ms(now)
     (newest,) = conn.execute(
         "select max(value) from ops.metric"
@@ -76,17 +103,17 @@ def collect(conn: psycopg.Connection, now: datetime) -> list[Result]:
     ).fetchone()
     oldest_ms = None if oldest is None else _ms(oldest)
     return [
-        freshness(CLEAN, None if newest is None else int(newest), now_ms, FRESHNESS_MAX_S),
-        null_rate("user", int(nulls), int(clean), NULL_USER_MAX_PCT),
-        violation_rate("validator", int(n_dlq), int(n_in), VIOLATION_WARN_PCT),
+        freshness(CLEAN, None if newest is None else int(newest), now_ms, limit.freshness_s),
+        null_rate("user", int(nulls), int(clean), limit.null_user_pct),
+        violation_rate("validator", int(n_dlq), int(n_in), limit.violation_warn_pct),
         dlq_depth("rc.dlq", depth, DLQ_DEPTH_MAX),
-        dlq_age("rc.dlq", oldest_ms, now_ms, DLQ_TRIAGE_MAX_S),
-        *_hourly_mart(conn, now_ms),
+        dlq_age("rc.dlq", oldest_ms, now_ms, limit.dlq_triage_s),
+        *_hourly_mart(conn, now_ms, limit.final_after_ms),
     ]
 
 
-def _hourly_mart(conn, now_ms: int) -> list[Result]:
-    last_final_due = (now_ms - HOURLY_FINAL_AFTER_MS - 1) // MS_PER_HOUR
+def _hourly_mart(conn, now_ms: int, final_after_ms: int) -> list[Result]:
+    last_final_due = (now_ms - final_after_ms - 1) // MS_HOUR
     since = datetime.fromtimestamp((last_final_due - GAP_LOOKBACK_HOURS) * 3600, UTC)
     rows = conn.execute(
         "select extract(epoch from hour)::bigint / 3600 as hour_no, bool_and(final)"
@@ -113,14 +140,16 @@ def publish(conn: psycopg.Connection, results: list[Result], webhook_url: str | 
     return raised
 
 
-def cycle(conn: psycopg.Connection, now: datetime, webhook_url: str | None = None) -> None:
-    results = collect(conn, now)
+def cycle(
+    conn: psycopg.Connection, now: datetime, limit: Limits, webhook_url: str | None = None
+) -> None:
+    results = collect(conn, now, limit)
     record(conn, results)
     publish(conn, results, webhook_url)
     conn.commit()
 
 
-def main(argv: list[str]) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wikistream monitor")
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args(argv)
@@ -128,11 +157,16 @@ def main(argv: list[str]) -> int:
     if not dsn:
         print("PG_DSN is not set", file=sys.stderr)
         return 2
+    try:
+        limit = limits(load_contract(v1_dir())[0])
+    except (KeyError, OSError) as e:
+        print(f"monitor: config: {e}", file=sys.stderr)
+        return 2
     webhook_url = os.environ.get("ALERT_WEBHOOK_URL") or None
     try:
         with psycopg.connect(dsn) as conn:
             while True:
-                cycle(conn, datetime.now(UTC), webhook_url)
+                cycle(conn, datetime.now(UTC), limit, webhook_url)
                 if args.once:
                     return 0
                 time.sleep(POLL_S)
