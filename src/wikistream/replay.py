@@ -6,7 +6,8 @@ from pathlib import Path
 import psycopg
 
 from wikistream import validator, wire
-from wikistream.rmq import Delivery, Stream
+from wikistream.rmq import BrokerUnavailable, Delivery, PublishNotConfirmed, Stream
+from wikistream.schemas import RegistryUnavailable
 
 FIXES = {
     "ts_ms_to_s": lambda r: (
@@ -35,7 +36,8 @@ def _refix(d: Delivery, ctx: validator.Context, fix: str | None) -> Delivery:
     except (wire.WireError, wire.DecodeError, LookupError):
         return d
     record = FIXES[fix](record) if fix else record
-    return Delivery(d.offset, wire.encode(schema_id, writer, record), d.headers, d.tag)
+    headers = {"event_id": record["event_id"]} | d.headers
+    return Delivery(d.offset, wire.encode(schema_id, writer, record), headers, d.tag)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -50,27 +52,43 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.discard and not args.note:
         parser.error("--discard needs --note")
-    if args.rule[0] not in "RD":
+    if args.rule[0] not in "RD" and not args.discard:
         print(f"replay: {args.rule} replays through the producer or translator, not built in M1.3")
         return 3
+    try:
+        return _run(args)
+    except (RegistryUnavailable, BrokerUnavailable, PublishNotConfirmed, psycopg.Error) as e:
+        print(f"replay: infrastructure {type(e).__name__}: {e}")
+        return 3
+
+
+def _run(args: argparse.Namespace) -> int:
     ctx = validator.context(args.contract)
     stream = Stream(os.environ["RABBITMQ_URL"])
     try:
         with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
-            untriaged = {
-                r[0]
-                for r in conn.execute(
-                    "select dlq_key from ops.dlq_index where stage = 'validator'"
-                    " and input_stream = %s and rule_id = %s and triage is null",
-                    (ctx.raw, args.rule),
-                )
-            }
-            picked = select(
-                stream.read_range(ctx.dlq, 0, stream.tail_offset(ctx.dlq)), untriaged, args.limit
-            )
             if args.discard:
-                done, still = [d.headers["dlq_key"] for d in picked], []
+                rows = conn.execute(
+                    "select dlq_key from ops.dlq_index where rule_id = %s and triage is null"
+                    " and (stage <> 'validator' or input_stream = %s)"
+                    " order by failed_at, dlq_key limit %s",
+                    (args.rule, ctx.raw, args.limit),
+                )
+                done, still = [r[0] for r in rows], []
             else:
+                untriaged = {
+                    r[0]
+                    for r in conn.execute(
+                        "select dlq_key from ops.dlq_index where stage = 'validator'"
+                        " and input_stream = %s and rule_id = %s and triage is null",
+                        (ctx.raw, args.rule),
+                    )
+                }
+                picked = select(
+                    stream.read_range(ctx.dlq, 0, stream.tail_offset(ctx.dlq)),
+                    untriaged,
+                    args.limit,
+                )
                 result = validator.validate_batch(
                     [_refix(d, ctx, args.fix) for d in picked], ctx.cache, ctx.reader, ctx.rules
                 )
