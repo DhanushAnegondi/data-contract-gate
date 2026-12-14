@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (embedded HTML template lines)
 """Replay the captured run in docs/demo/transcript.md as a terminal GIF (docs/demo/demo.gif). Nothing is re-run.
 
 uv run --no-project --with playwright==1.65.2 python docs/demo/src/render_terminal.py <frames dir>
@@ -19,7 +20,11 @@ KEY = ("gate exit=", "reconcile [", "reconcile exit=", "dqkit exit=", "DEMO OK")
 
 md = (DEMO / "transcript.md").read_text()
 cmd = re.search(r"```bash\n(.+?)\n```", md, re.DOTALL).group(1).strip()
-out = re.search(r"Full output, unedited[^\n]*:\n\n```text\n(.+?)\n```", md, re.DOTALL).group(1).split("\n")
+out = (
+    re.search(r"Full output, unedited[^\n]*:\n\n```text\n(.+?)\n```", md, re.DOTALL)
+    .group(1)
+    .split("\n")
+)
 rev = re.search(r"\| Revision \| `(\w+)`", md).group(1)
 start = re.search(r"\| Start \(UTC\) \| (\S+) \|", md).group(1)
 end = re.search(r"\| End \(UTC\) \| (\S+) \|", md).group(1)
@@ -65,7 +70,7 @@ seq = []  # (typed chars, output lines shown, cursor, seconds)
 for n in range(0, len(cmd) + 1, 2):
     seq.append((n, 0, True, 0.06))
 seq.append((len(cmd), 0, True, 0.6))
-for i, line in enumerate(out, 1):
+for i in range(1, len(out) + 1):
     nxt = out[i] if i < len(out) else ""
     pause = 0.07
     if nxt.startswith("=="):
@@ -80,8 +85,14 @@ with sync_playwright() as p:
     pg.set_content(PAGE)
     pg.evaluate("document.fonts.ready")
     for k, (typed, shown, cursor, dur) in enumerate(seq):
-        prompt = '<span class="p">$</span> ' + html.escape(cmd[:typed]) + ('<span class="c"> </span>' if cursor else "")
-        body = [prompt] + [f'<span class="{cls(s)}">{html.escape(trim(s))}</span>' for s in out[:shown]]
+        prompt = (
+            '<span class="p">$</span> '
+            + html.escape(cmd[:typed])
+            + ('<span class="c"> </span>' if cursor else "")
+        )
+        body = [prompt] + [
+            f'<span class="{cls(s)}">{html.escape(trim(s))}</span>' for s in out[:shown]
+        ]
         body = body[-ROWS:]
         pg.evaluate("h => document.getElementById('o').innerHTML = h", "\n".join(body))
         f = frames / f"t{k:03d}.png"
