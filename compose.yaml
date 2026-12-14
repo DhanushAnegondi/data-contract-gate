@@ -1,0 +1,125 @@
+name: dcg
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: dcg-app:dev
+  profiles: [app]
+  restart: unless-stopped
+  mem_limit: 192m
+  depends_on:
+    postgres: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+    registry: {condition: service_healthy}
+  environment: &app-env
+    PG_DSN: postgresql://dcg_app:${DCG_APP_PASSWORD:-dcg_dev_app}@postgres:5432/dcg
+    RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-dcg}:${RABBITMQ_DEFAULT_PASS:-dcg_dev_rabbit}@rabbitmq:5672/%2F
+    REGISTRY_URL: http://registry:8080/apis/ccompat/v7
+    SCHEMA_CACHE_DIR: /var/lib/dcg/schemas
+    CONTRACTS_DIR: /app/contracts
+    LANDING_DIR: /data/landing
+    DCG_EDITOR_SALT: ${DCG_EDITOR_SALT:-}
+    WIKI_UA: ${WIKI_UA:-data-contract-gate/0.1 (unset)}
+    ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+  volumes:
+    - ./contracts:/app/contracts:ro
+    - schema-cache:/var/lib/dcg/schemas
+    - ./data/landing:/data/landing
+
+services:
+  postgres:
+    image: postgres:17.12
+    container_name: dcg-postgres
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dcg_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dcg_dev_admin}
+      POSTGRES_DB: dcg
+      DCG_APP_PASSWORD: ${DCG_APP_PASSWORD:-dcg_dev_app}
+      DCG_READER_PASSWORD: ${DCG_READER_PASSWORD:-dcg_dev_reader}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d dcg"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    container_name: dcg-rabbitmq
+    hostname: dcg-rabbitmq
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-dcg}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-dcg_dev_rabbit}
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  registry:
+    image: quay.io/apicurio/apicurio-registry:3.4.0
+    container_name: dcg-registry
+    restart: unless-stopped
+    mem_limit: 768m
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      APICURIO_STORAGE_KIND: sql
+      APICURIO_STORAGE_SQL_KIND: postgresql
+      APICURIO_DATASOURCE_URL: jdbc:postgresql://postgres:5432/apicurio
+      APICURIO_DATASOURCE_USERNAME: ${POSTGRES_USER:-dcg_admin}
+      APICURIO_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dcg_dev_admin}
+      JAVA_OPTS_APPEND: -Xmx448m
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+
+  producer:
+    <<: *app
+    command: ["python", "-m", "wikistream", "produce"]
+
+  validator:
+    <<: *app
+    command: ["python", "-m", "wikistream", "validate", "--contract", "contracts/wiki.recentchange/v1"]
+
+  lander:
+    <<: *app
+    command: ["python", "-m", "wikistream", "land"]
+    environment:
+      <<: *app-env
+      LANDER_STREAM: rc.clean
+
+  hourly:
+    <<: *app
+    command: ["python", "-m", "wikistream", "hourly"]
+
+  spark:
+    image: apache/spark:4.3.0
+    profiles: [spark]
+    mem_limit: 1024m
+    user: "${HOST_UID:-1000}"
+    working_dir: /work
+    volumes:
+      - ./spark:/work/spark:ro
+      - ./data/landing:/data/landing
+    entrypoint: ["/opt/spark/bin/spark-submit", "--driver-memory", "768m", "--conf", "spark.jars.ivy=/tmp/ivy"]
+
+volumes:
+  pgdata:
+  rabbitmq-data:
+  schema-cache:

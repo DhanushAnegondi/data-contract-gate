@@ -1,0 +1,40 @@
+COMPOSE := docker compose
+CONTRACT ?= contracts/wiki.recentchange/v1
+APP := $(COMPOSE) --profile app run --rm --no-deps validator python -m wikistream
+
+up:
+	$(COMPOSE) up -d --wait
+
+down:
+	$(COMPOSE) down
+
+ps:
+	$(COMPOSE) ps
+
+logs:
+	$(COMPOSE) logs -f --tail=100
+
+migrate:
+	bash docker/migrate.sh
+
+check:
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run pytest tests/unit -q
+
+test-int:
+	uv run pytest tests/integration -q
+
+register:
+	REGISTRY_URL=http://localhost:8080/apis/ccompat/v7 uv run python -m contractgate register --contract $(CONTRACT)
+
+daily:
+	@test -n "$(DAY)" || { echo "usage: make daily DAY=YYYY-MM-DD" >&2; exit 2; }
+	mkdir -p data/landing/_daily
+	$(APP) daily-inputs --day $(DAY) --out /data/landing/_daily/$(DAY).list
+	$(COMPOSE) --profile spark run --rm spark /work/spark/daily.py --day $(DAY) --files /data/landing/_daily/$(DAY).list --out /data/landing/_daily/$(DAY).out
+
+demo:
+	@echo "demo: not built"
+
+.PHONY: up down ps logs migrate check test-int register daily demo
