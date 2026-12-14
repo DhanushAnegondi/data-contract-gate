@@ -13,10 +13,11 @@ from obskit import (
     dlq_age,
     dlq_depth,
     freshness,
-    gaps,
+    gap_count,
     missing_values,
     null_rate,
     record,
+    resolve,
     violation_rate,
 )
 
@@ -24,8 +25,10 @@ POLL_S = 60
 WINDOW = timedelta(minutes=5)
 NEWEST_LOOKBACK = timedelta(days=1)
 GAP_LOOKBACK_HOURS = 48
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 MS_PER_HOUR = 3_600_000
 HOURLY_FINAL_AFTER_MS = 75 * 60_000
+# SLAs copied from the contract slaProperties; DLQ_DEPTH_MAX has no source, the owner sets it
 FRESHNESS_MAX_S = 300
 NULL_USER_MAX_PCT = 1.0
 VIOLATION_WARN_PCT = 0.1
@@ -45,35 +48,33 @@ SEVERITY = {
 }
 
 
-def _window_sum(conn, query, now):
-    return conn.execute(query, (now - WINDOW, now)).fetchone()
+def _ms(moment: datetime) -> int:
+    return (moment - EPOCH) // timedelta(milliseconds=1)
 
 
 def collect(conn: psycopg.Connection, now: datetime) -> list[Result]:
-    now_ms = int(now.timestamp() * 1000)
+    now_ms = _ms(now)
     (newest,) = conn.execute(
         "select max(value) from ops.metric"
         " where name = 'max_produced_at_ms' and at > %s and at <= %s",
         (now - NEWEST_LOOKBACK, now),
     ).fetchone()
-    nulls, clean = _window_sum(
-        conn,
+    nulls, clean = conn.execute(
         "select coalesce(sum(value) filter (where name = 'null_user_rows'), 0),"
         " coalesce(sum(value) filter (where name = 'clean_rows'), 0)"
         " from ops.metric where name in ('null_user_rows', 'clean_rows')"
         " and at > %s and at <= %s",
-        now,
-    )
-    n_dlq, n_in = _window_sum(
-        conn,
+        (now - WINDOW, now),
+    ).fetchone()
+    n_dlq, n_in = conn.execute(
         "select coalesce(sum(n_dlq), 0), coalesce(sum(n_in), 0) from ops.stream_commit"
         " where stream = 'rc.raw' and committed_at > %s and committed_at <= %s",
-        now,
-    )
+        (now - WINDOW, now),
+    ).fetchone()
     depth, oldest = conn.execute(
         "select count(*), min(failed_at) from ops.dlq_index where triage is null"
     ).fetchone()
-    oldest_ms = None if oldest is None else int(oldest.timestamp() * 1000)
+    oldest_ms = None if oldest is None else _ms(oldest)
     return [
         freshness(CLEAN, None if newest is None else int(newest), now_ms, FRESHNESS_MAX_S),
         null_rate("user", int(nulls), int(clean), NULL_USER_MAX_PCT),
@@ -85,33 +86,38 @@ def collect(conn: psycopg.Connection, now: datetime) -> list[Result]:
 
 
 def _hourly_mart(conn, now_ms: int) -> list[Result]:
-    last_final_due = (now_ms - HOURLY_FINAL_AFTER_MS) // MS_PER_HOUR
+    last_final_due = (now_ms - HOURLY_FINAL_AFTER_MS - 1) // MS_PER_HOUR
     since = datetime.fromtimestamp((last_final_due - GAP_LOOKBACK_HOURS) * 3600, UTC)
     rows = conn.execute(
         "select extract(epoch from hour)::bigint / 3600 as hour_no, bool_and(final)"
         " from mart.wiki_hourly where hour >= %s group by hour_no",
         (since,),
     ).fetchall()
-    missing_hours = sum(end - start for start, end in gaps([(h, h + 1) for h, _ in rows]))
     final = {str(h) for h, is_final in rows if is_final}
     return [
-        Result("gaps", MART, float(missing_hours), 0.0, missing_hours == 0),
+        gap_count(MART, [(h, h + 1) for h, _ in rows]),
         missing_values(MART, {str(last_final_due)}, final),
     ]
 
 
-def publish(
-    conn: psycopg.Connection, results: list[Result], now: datetime, webhook_url: str | None = None
-) -> int:
+def publish(conn: psycopg.Connection, results: list[Result], webhook_url: str | None = None) -> int:
     raised = 0
     for r in results:
+        key = f"monitor:{r.check_id}:{r.subject}:open"
         if r.ok:
+            resolve(conn, key)
             continue
         message = f"{r.check_id} {r.subject}: {r.value:g} over limit {r.limit:g}"
-        key = f"monitor:{r.check_id}:{r.subject}:{now:%Y-%m-%dT%H}"
         a = Alert(r.check_id, r.subject, SEVERITY[r.check_id], OWNER, message, key)
         raised += alert(conn, a, webhook_url)
     return raised
+
+
+def cycle(conn: psycopg.Connection, now: datetime, webhook_url: str | None = None) -> None:
+    results = collect(conn, now)
+    record(conn, results)
+    publish(conn, results, webhook_url)
+    conn.commit()
 
 
 def main(argv: list[str]) -> int:
@@ -126,11 +132,7 @@ def main(argv: list[str]) -> int:
     try:
         with psycopg.connect(dsn) as conn:
             while True:
-                now = datetime.now(UTC)
-                results = collect(conn, now)
-                record(conn, results)
-                publish(conn, results, now, webhook_url)
-                conn.commit()
+                cycle(conn, datetime.now(UTC), webhook_url)
                 if args.once:
                     return 0
                 time.sleep(POLL_S)

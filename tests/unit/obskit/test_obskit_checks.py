@@ -5,6 +5,7 @@ from obskit import (
     dlq_age,
     dlq_depth,
     freshness,
+    gap_count,
     gaps,
     missing_values,
     null_rate,
@@ -98,3 +99,12 @@ def test_missing_values_counts_expected_but_unseen():
 
 def test_missing_values_none_missing_is_ok_even_with_extras():
     assert missing_values("wikis", {"a"}, {"a", "z"}).ok
+
+
+def test_gap_count_sums_the_missing_hours_of_every_hole():
+    r = gap_count("mart", [(0, 3), (5, 8), (10, 12)])
+    assert r == Result("gaps", "mart", 4.0, 0.0, False)
+
+
+def test_gap_count_of_contiguous_ranges_is_ok():
+    assert gap_count("mart", [(0, 3), (3, 5)]) == Result("gaps", "mart", 0.0, 0.0, True)

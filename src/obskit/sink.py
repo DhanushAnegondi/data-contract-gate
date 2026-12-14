@@ -63,15 +63,25 @@ def alert(conn: psycopg.Connection, a: Alert, webhook_url: str | None = None) ->
 
 
 def _post(url: str, a: Alert) -> None:
+    if not url.startswith(("http://", "https://")):
+        log.warning("webhook not delivered: url must be http or https")
+        return
+    req = urllib.request.Request(  # noqa: S310
+        url,
+        data=json.dumps(asdict(a)).encode(),
+        headers={"Content-Type": "application/json", "Idempotency-Key": a.dedup_key},
+        method="POST",
+    )
     try:
-        if not url.startswith(("http://", "https://")):
-            raise ValueError("webhook url must be http or https")
-        req = urllib.request.Request(  # noqa: S310
-            url,
-            data=json.dumps(asdict(a)).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
         urllib.request.urlopen(req, timeout=WEBHOOK_TIMEOUT_S).close()  # noqa: S310
-    except (OSError, http.client.HTTPException, ValueError) as exc:
+    except (OSError, http.client.HTTPException) as exc:
         log.warning("webhook not delivered: %s", type(exc).__name__)
+
+
+def resolve(conn: psycopg.Connection, dedup_key: str) -> bool:
+    closed = conn.execute(
+        "update ops.alert set dedup_key = dedup_key || '#closed-' || alert_id"
+        " where dedup_key = %s returning alert_id",
+        (dedup_key,),
+    ).fetchone()
+    return closed is not None

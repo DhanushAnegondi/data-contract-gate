@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from obskit import Alert, Result, alert, record
+from obskit import Alert, Result, alert, record, resolve
 
 
 def make_alert(key="k1", severity="page"):
@@ -78,6 +78,7 @@ class _Hook(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         self.server.bodies.append(json.loads(body))
+        self.server.idempotency_keys.append(self.headers["Idempotency-Key"])
         self.send_response(self.server.status)
         self.end_headers()
 
@@ -88,7 +89,7 @@ class _Hook(BaseHTTPRequestHandler):
 @pytest.fixture
 def hook():
     srv = HTTPServer(("127.0.0.1", 0), _Hook)
-    srv.bodies, srv.status = [], 200
+    srv.bodies, srv.idempotency_keys, srv.status = [], [], 200
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield srv
     srv.shutdown()
@@ -127,3 +128,30 @@ def test_unreachable_webhook_does_not_break_the_caller(pg):
 
 def test_non_http_webhook_is_refused_without_raising(pg):
     assert alert(pg, make_alert(), "file:///etc/passwd") is True
+
+
+def test_webhook_carries_the_dedup_key_as_idempotency_key(pg, hook):
+    alert(pg, make_alert("incident-1"), url(hook))
+    assert hook.idempotency_keys == ["incident-1"]
+
+
+def test_alert_leaves_the_commit_to_the_caller(pg_tx):
+    alert(pg_tx, make_alert())
+    pg_tx.rollback()
+    assert pg_tx.execute("select count(*) from ops.alert").fetchone() == (0,)
+
+
+def test_resolve_frees_the_key_and_keeps_the_history(pg):
+    alert(pg, make_alert("k1"))
+    assert resolve(pg, "k1") is True
+    assert alert(pg, make_alert("k1")) is True
+    assert pg.execute("select count(*) from ops.alert").fetchone() == (2,)
+    keys = pg.execute("select dedup_key from ops.alert order by alert_id").fetchall()
+    assert keys[0][0].startswith("k1#closed-") and keys[1][0] == "k1"
+
+
+def test_resolve_of_an_unknown_or_already_closed_key_is_false(pg):
+    assert resolve(pg, "nope") is False
+    alert(pg, make_alert("k1"))
+    resolve(pg, "k1")
+    assert resolve(pg, "k1") is False
