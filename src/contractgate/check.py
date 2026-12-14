@@ -16,7 +16,7 @@ import yaml
 
 from contractgate.buf import buf_breaking
 from contractgate.git import blob, git, require_full_clone
-from contractgate.history import prior_versions
+from contractgate.history import subject_history
 from contractgate.lint import ODCS_SCHEMA, custom, lint, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, registry_check
 from contractgate.report import (
@@ -106,8 +106,8 @@ def _gate(repo: Path, base: str, head: str, registry: tuple[str, str], steps: di
         changed = {
             Path(*Path(name).parts[:3])
             for name in git(
-                repo, "diff", "--name-only", f"{base}...{head}", "--", "contracts/"
-            ).split()
+                repo, "diff", "--name-only", "-z", f"{base}...{head}", "--", "contracts/"
+            ).split("\0")
             if len(Path(name).parts) >= 4
         }
         with _step(steps, "lint"):
@@ -160,7 +160,19 @@ def _lint_all(
         findings += lint(head_root / contract_dir, odcs, base_contract)
         if base_contract is not None and contract_dir in changed:
             findings += _consumer_drop(repo, base, head_root, contract_dir)
-    return findings
+    return findings or _shared_subjects(head_root, dirs)
+
+
+def _shared_subjects(head_root: Path, dirs: list[Path]) -> list[Finding]:
+    by_subject: dict[str, list[str]] = {}
+    for d in dirs:
+        subject = custom(_load(head_root / d / "contract.yaml"))["registrySubject"]
+        by_subject.setdefault(subject, []).append(str(d))
+    return [
+        Finding("L14", "", None, None, None, "lint", None, None, f"{s} is declared by {names}")
+        for s, names in sorted(by_subject.items())
+        if len(names) > 1
+    ]
 
 
 def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -> list[Finding]:
@@ -195,7 +207,7 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     with _step(steps, "format"):
         fmt = schema_format(contract)
     with _step(steps, "history"):
-        prior = prior_versions(repo, base, contract_dir)
+        prior = subject_history(repo, base, props["registrySubject"]).versions
     new = PriorVersion(len(prior) + 1, head, (head_dir / props["schemaFile"]).read_text(), contract)
     mode = custom(prior[-1].contract)["compatibility"] if prior else props["compatibility"]
     findings: list[Finding] = []

@@ -188,3 +188,65 @@ def test_deleting_a_contract_dir_is_lint(repo, tmp_path):
     code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
     assert code == 2
     assert {f["check"] for f in read(out)["findings"]} == {"L11"}
+
+
+A_INT = {"name": "a", "type": "int"}
+A_STRING = {"name": "a", "type": "string"}
+
+
+def checks(out):
+    return {f["check"] for f in read(out)["findings"]}
+
+
+def test_type_change_in_a_dir_with_a_space_is_breaking(repo, tmp_path):
+    rel = "contracts/my contract/v1"
+    base = commit_dir(repo, rel, mini_files("m12-space", [A_INT]))
+    code, out = run(repo, base, pr(repo, rel, mini_files("m12-space", [A_STRING])), tmp_path)
+    assert code == 1
+    assert "REG" in checks(out)
+
+
+def test_two_dirs_declaring_one_subject_is_lint(repo, tmp_path):
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-dup", [A_INT]))
+    code, out = run(
+        repo, base, pr(repo, "contracts/n/v1", mini_files("m12-dup", [A_STRING])), tmp_path
+    )
+    assert code == 2
+    assert checks(out) == {"L14"}
+
+
+def test_new_dir_reusing_a_retired_subject_gets_its_history(repo, tmp_path):
+    commit_dir(repo, "contracts/m/v1", mini_files("m12-reuse", [A_INT]))
+    git(repo, "rm", "-rq", "contracts/m")
+    git(repo, "commit", "-qm", "retire")
+    base = git(repo, "rev-parse", "HEAD")
+    code, out = run(
+        repo, base, pr(repo, "contracts/n/v1", mini_files("m12-reuse", [A_STRING])), tmp_path
+    )
+    assert code == 1
+    assert "REG" in checks(out)
+
+
+def renamed(files, schema_file):
+    contract = yaml.safe_load(files["contract.yaml"])
+    contract["customProperties"][2]["value"] = schema_file
+    schema = files["schema.avsc"]
+    return {
+        "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
+        "consumers.yaml": files["consumers.yaml"],
+        schema_file: schema,
+    }
+
+
+def test_history_follows_a_renamed_schema_file(repo, tmp_path):
+    rel = "contracts/m/v1"
+    commit_dir(repo, rel, mini_files("m12-ren", [A_INT]))
+    commit_dir(
+        repo, rel, mini_files("m12-ren", [A_INT, {"name": "f", "type": "int", "default": 0}])
+    )
+    base = commit_dir(repo, rel, renamed(mini_files("m12-ren", [A_INT]), "renamed.avsc"))
+    f_string = {"name": "f", "type": "string", "default": ""}
+    head = pr(repo, rel, renamed(mini_files("m12-ren", [A_INT, f_string]), "renamed.avsc"))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert "REG" in checks(out)

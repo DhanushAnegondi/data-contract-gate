@@ -5,9 +5,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
+import yaml
 
-from contractgate.git import git
-from contractgate.history import prior_versions
+from contractgate.git import blob, git
+from contractgate.history import subject_history
 from contractgate.lint import custom, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, request
 from contractgate.report import GateInfraError, PriorVersion
@@ -25,7 +26,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if branch != "main" or git(args.repo, "status", "--porcelain").strip():
             print(f"register: refused, needs a clean main (on {branch})")
             return 3
-        prior = prior_versions(args.repo, "HEAD", args.contract)
+        text = blob(args.repo, "HEAD", args.contract / "contract.yaml")
+        subject = custom(yaml.safe_load(text or "{}")).get("registrySubject")
+        prior = subject_history(args.repo, "HEAD", subject).versions if subject else []
         if not prior:
             print(f"register: {args.contract} has no committed versions on main")
             return 3
