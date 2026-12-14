@@ -14,7 +14,8 @@ from wikistream.schemas import RegistryUnavailable, SchemaCache, load_contract
 CONSUMER = "lander"
 CONTRACT = "wiki-recentchange"
 FLUSH_S, FLUSH_MAX = 60, 50_000
-IDLE_S, PREFETCH = 0.01, 2000
+IDLE_S = 0.01
+MANIFEST_LOCK = "select pg_advisory_xact_lock_shared(hashtext('ops.landing_file'))"
 FENCED = 4
 CONTRACT_DIRS = {"rc.clean": "v1", "rc.v2.clean": "v2"}
 
@@ -97,6 +98,7 @@ def commit(conn, ctx: Context, flush: Flush) -> bool:
         )
         if cur.rowcount == 0:
             return False
+        conn.execute(MANIFEST_LOCK)
         conn.cursor().executemany(
             "insert into ops.landing_file (stream, first_offset, last_offset, event_hour, path,"
             " rows, max_event_ms, max_produced_at_ms) values (%s, %s, %s, %s, %s, %s, %s, %s)",
@@ -149,7 +151,7 @@ def run(ctx: Context, stream, conn, stop_after: int | None = None) -> int:
         return 0
     batch: list[Delivery] = []
     started = time.monotonic()
-    feed = stream.consume(ctx.stream, first, PREFETCH, IDLE_S)
+    feed = stream.consume(ctx.stream, first, ctx.flush_max, IDLE_S)
     try:
         for d in feed:
             if d is not None:

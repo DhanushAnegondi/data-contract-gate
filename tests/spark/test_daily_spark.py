@@ -29,6 +29,7 @@ GEN_DUPS = [
     (rec(f"g{i}", "genwiki", "edit", f"u{i % 37}", H2 + i, lo=0, ln=99), 5000 + i)
     for i in range(20)
 ]
+ORPHAN = [(rec("orphan1", "enwiki", "edit", "zed", H2 + 1, lo=0, ln=777), 9000)]
 
 
 def rows(items):
@@ -44,6 +45,7 @@ def daily():
     files = []
     for n, items in enumerate([F1, F2, F3, F4, GEN, GEN_DUPS]):
         files += landing.write_files(rows(items), root, "rc.clean", n * 1000, n * 1000 + 999)
+    landing.write_files(rows(ORPHAN), root, "rc.clean", 9000, 9999)
     listing = root / "day.list"
     listing.write_text("\n".join(container_path(f.path) for f in files) + "\n")
     out = root / "_daily" / "day=2026-12-14" / "file-9"
