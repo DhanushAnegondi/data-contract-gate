@@ -157,6 +157,7 @@ def _defaults(old_text: str, new_text: str) -> Iterator[Raw]:
 
 
 def _enum_symbols(old_text: str, new_text: str) -> Iterator[Raw]:
+    # shortcut: direct enum fields only; a ["null", enum] removal is caught by RES instead
     def symbols(field: dict) -> set[str]:
         kind = field["type"]
         return (
