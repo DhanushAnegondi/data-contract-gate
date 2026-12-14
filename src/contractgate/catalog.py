@@ -20,7 +20,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.out.resolve().is_relative_to(args.cases.resolve()):
         print("catalog: refused, --out must be outside the frozen case tree")
         return 1
-    rows = [_score(case.parent) for case in sorted(args.cases.glob("*/case.yaml"))]
+    case_files = sorted(args.cases.glob("*/case.yaml"))
+    if not case_files:
+        print(f"catalog: no */case.yaml under {args.cases}")
+        return 2
+    rows = [_score(case.parent) for case in case_files]
     tally = {
         "tp": sum(r["label"] == r["predicted"] == "breaking" for r in rows),
         "tn": sum(r["label"] == r["predicted"] == "safe" for r in rows),

@@ -1,41 +1,56 @@
-from dataclasses import replace
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
 
 from contractgate.git import blob, git, require_full_clone
 from contractgate.lint import custom
-from contractgate.report import GateInfraError, PriorVersion
+from contractgate.report import PriorVersion
+
+CONTRACT_FILE = re.compile(r"contracts/[^/]+/v[^/]+/contract\.yaml")
 
 
-def prior_versions(repo: Path, ref: str, contract_dir: Path) -> list[PriorVersion]:
+@dataclass(frozen=True)
+class DirRevision:
+    version: int
+    sha: str
+    contract_dir: Path
+
+
+@dataclass(frozen=True)
+class History:
+    versions: list[PriorVersion]
+    dir_revisions: list[DirRevision]
+
+
+def subject_history(repo: Path, ref: str, subject: str) -> History:
+    """First-parent history of `ref` for every contract dir that declared `subject`."""
     require_full_clone(repo)
-    contract_path = contract_dir / "contract.yaml"
-    head_text = blob(repo, ref, contract_path)
-    if head_text is None:
-        return []
-    schema_path = contract_dir / custom(yaml.safe_load(head_text))["schemaFile"]
-    log = git(
-        repo,
-        "log",
-        "--first-parent",
-        "--reverse",
-        "--format=%H",
-        ref,
-        "--",
-        schema_path.as_posix(),
-        contract_path.as_posix(),
-    )
-    if not log.split():
-        raise GateInfraError(f"{contract_dir} exists at {ref} but has no history")
     versions: list[PriorVersion] = []
-    for sha in log.split():
-        schema_text, contract_text = blob(repo, sha, schema_path), blob(repo, sha, contract_path)
-        if schema_text is None or contract_text is None:
+    revisions: list[DirRevision] = []
+    trees: list[str] = []
+    for sha, contract_dir, contract in _snapshots(repo, ref, subject):
+        schema_text = blob(repo, sha, contract_dir / custom(contract)["schemaFile"])
+        if schema_text is None:
             continue
-        contract = yaml.safe_load(contract_text)
         if versions and versions[-1].schema_text == schema_text:
             versions[-1] = replace(versions[-1], sha=sha, contract=contract)
         else:
             versions.append(PriorVersion(len(versions) + 1, sha, schema_text, contract))
-    return versions
+        tree = git(repo, "rev-parse", f"{sha}:{contract_dir.as_posix()}").strip()
+        if not trees or trees[-1] != tree:
+            trees.append(tree)
+            revisions.append(DirRevision(len(versions), sha, contract_dir))
+    return History(versions, revisions)
+
+
+def _snapshots(repo: Path, ref: str, subject: str) -> Iterator[tuple[str, Path, dict]]:
+    log = git(repo, "log", "--first-parent", "--reverse", "--format=%H", ref, "--", "contracts/")
+    for sha in log.split():
+        listing = git(repo, "ls-tree", "-r", "-z", "--name-only", sha, "--", "contracts/")
+        for name in sorted(n for n in listing.split("\0") if CONTRACT_FILE.fullmatch(n)):
+            contract = yaml.safe_load(blob(repo, sha, Path(name)) or "{}")
+            if custom(contract).get("registrySubject") == subject:
+                yield sha, Path(name).parent, contract

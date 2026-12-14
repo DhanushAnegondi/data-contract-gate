@@ -14,10 +14,10 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
-from contractgate.buf import buf_breaking
+from contractgate.buf import buf_breaking, buf_build
 from contractgate.git import blob, git, require_full_clone
-from contractgate.history import prior_versions
-from contractgate.lint import ODCS_SCHEMA, custom, lint, schema_format
+from contractgate.history import subject_history
+from contractgate.lint import ODCS_SCHEMA, consumers_file, custom, lint, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, registry_check
 from contractgate.report import (
     OUTCOMES,
@@ -62,7 +62,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         findings, hit = _gate(
             args.repo, shas["base"], shas["head"], (registry, args.subject_prefix), steps
         )
-    except GateInfraError as e:
+    except (GateInfraError, OSError) as e:  # OSError: a missing tool such as npx or git
         findings, hit = [Finding("INFRA", "", None, None, None, "infra", None, None, str(e))], []
     code = exit_code(findings)
     report = GateReport(
@@ -106,8 +106,8 @@ def _gate(repo: Path, base: str, head: str, registry: tuple[str, str], steps: di
         changed = {
             Path(*Path(name).parts[:3])
             for name in git(
-                repo, "diff", "--name-only", f"{base}...{head}", "--", "contracts/"
-            ).split()
+                repo, "diff", "--name-only", "-z", f"{base}...{head}", "--", "contracts/"
+            ).split("\0")
             if len(Path(name).parts) >= 4
         }
         with _step(steps, "lint"):
@@ -160,28 +160,47 @@ def _lint_all(
         findings += lint(head_root / contract_dir, odcs, base_contract)
         if base_contract is not None and contract_dir in changed:
             findings += _consumer_drop(repo, base, head_root, contract_dir)
+    if findings:
+        return findings
+    findings = _shared_subjects(head_root, dirs)
+    for contract_dir in sorted(changed & set(dirs)):
+        if schema_format(_load(head_root / contract_dir / "contract.yaml")) == "protobuf":
+            findings += buf_build(head_root, contract_dir)
     return findings
 
 
+def _shared_subjects(head_root: Path, dirs: list[Path]) -> list[Finding]:
+    by_subject: dict[str, list[str]] = {}
+    for d in dirs:
+        subject = custom(_load(head_root / d / "contract.yaml"))["registrySubject"]
+        by_subject.setdefault(subject, []).append(str(d))
+    return [
+        Finding("L14", "", None, None, None, "lint", None, None, f"{s} is declared by {names}")
+        for s, names in sorted(by_subject.items())
+        if len(names) > 1
+    ]
+
+
 def _consumer_drop(repo: Path, base: str, head_root: Path, contract_dir: Path) -> list[Finding]:
+    head_dir = head_root / contract_dir
+
     def at_base(name: str) -> str | None:
         return blob(repo, base, contract_dir / name)
 
-    base_consumers = yaml.safe_load(at_base("consumers.yaml") or "{}") or {}
-    head_consumers = _load(head_root / contract_dir / "consumers.yaml")
+    head_contract = _load(head_dir / "contract.yaml")
+    base_file = consumers_file(yaml.safe_load(at_base("contract.yaml") or "{}"))
+    base_consumers = yaml.safe_load(at_base(base_file) or "{}") or {}
+    head_consumers = _load(head_dir / consumers_file(head_contract))
     head_ids = {c["id"] for c in head_consumers.get("consumers") or []}
     kept = [c for c in base_consumers.get("consumers") or [] if c["id"] in head_ids]
     if len(kept) == len(base_consumers.get("consumers") or []):
         return []
-    schema_file = custom(_load(head_root / contract_dir / "contract.yaml"))["schemaFile"]
+    schema_file = custom(head_contract)["schemaFile"]
     unchanged = (
         kept == head_consumers.get("consumers")
         and {k: v for k, v in base_consumers.items() if k != "consumers"}
         == {k: v for k, v in head_consumers.items() if k != "consumers"}
-        and all(
-            at_base(n) == (head_root / contract_dir / n).read_text()
-            for n in ("contract.yaml", schema_file)
-        )
+        and all(at_base(n) == (head_dir / n).read_text() for n in ("contract.yaml", schema_file))
     )
     if unchanged:
         return []
@@ -195,7 +214,8 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
     with _step(steps, "format"):
         fmt = schema_format(contract)
     with _step(steps, "history"):
-        prior = prior_versions(repo, base, contract_dir)
+        history = subject_history(repo, base, props["registrySubject"])
+    prior = history.versions
     new = PriorVersion(len(prior) + 1, head, (head_dir / props["schemaFile"]).read_text(), contract)
     mode = custom(prior[-1].contract)["compatibility"] if prior else props["compatibility"]
     findings: list[Finding] = []
@@ -211,8 +231,11 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
             ]
     if prior and fmt == "protobuf":
         with _step(steps, "BUF"):
-            findings += buf_breaking(repo, contract_dir, prior, head_dir)
-    base_consumers = yaml.safe_load(blob(repo, base, contract_dir / "consumers.yaml") or "{}") or {}
+            findings += buf_breaking(repo, history.dir_revisions, head_dir)
+    base_file = consumers_file(
+        yaml.safe_load(blob(repo, base, contract_dir / "contract.yaml") or "{}")
+    )
+    base_consumers = yaml.safe_load(blob(repo, base, contract_dir / base_file) or "{}") or {}
     with _step(steps, "semantic"):
         seen: set[tuple] = set()
         for version in reversed(prior):
@@ -222,7 +245,7 @@ def _gate_contract(repo, base, head, head_dir: Path, contract_dir: Path, registr
                     findings.append(f)
     findings = [replace(f, contract=contract["id"]) for f in findings]
     with _step(steps, "affected"):
-        rows = affected(findings, base_consumers, _load(head_dir / "consumers.yaml"))
+        rows = affected(findings, base_consumers, _load(head_dir / consumers_file(contract)))
     return findings, rows
 
 

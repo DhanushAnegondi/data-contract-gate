@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import uuid
 
@@ -188,3 +189,138 @@ def test_deleting_a_contract_dir_is_lint(repo, tmp_path):
     code, out = run(repo, base, git(repo, "rev-parse", "HEAD"), tmp_path)
     assert code == 2
     assert {f["check"] for f in read(out)["findings"]} == {"L11"}
+
+
+A_INT = {"name": "a", "type": "int"}
+A_STRING = {"name": "a", "type": "string"}
+
+
+def checks(out):
+    return {f["check"] for f in read(out)["findings"]}
+
+
+def test_type_change_in_a_dir_with_a_space_is_breaking(repo, tmp_path):
+    rel = "contracts/my contract/v1"
+    base = commit_dir(repo, rel, mini_files("m12-space", [A_INT]))
+    code, out = run(repo, base, pr(repo, rel, mini_files("m12-space", [A_STRING])), tmp_path)
+    assert code == 1
+    assert "REG" in checks(out)
+
+
+def test_two_dirs_declaring_one_subject_is_lint(repo, tmp_path):
+    base = commit_dir(repo, "contracts/m/v1", mini_files("m12-dup", [A_INT]))
+    code, out = run(
+        repo, base, pr(repo, "contracts/n/v1", mini_files("m12-dup", [A_STRING])), tmp_path
+    )
+    assert code == 2
+    assert checks(out) == {"L14"}
+
+
+def test_new_dir_reusing_a_retired_subject_gets_its_history(repo, tmp_path):
+    commit_dir(repo, "contracts/m/v1", mini_files("m12-reuse", [A_INT]))
+    git(repo, "rm", "-rq", "contracts/m")
+    git(repo, "commit", "-qm", "retire")
+    base = git(repo, "rev-parse", "HEAD")
+    code, out = run(
+        repo, base, pr(repo, "contracts/n/v1", mini_files("m12-reuse", [A_STRING])), tmp_path
+    )
+    assert code == 1
+    assert "REG" in checks(out)
+
+
+def renamed(files, schema_file):
+    contract = yaml.safe_load(files["contract.yaml"])
+    contract["customProperties"][2]["value"] = schema_file
+    schema = files["schema.avsc"]
+    return {
+        "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
+        "consumers.yaml": files["consumers.yaml"],
+        schema_file: schema,
+    }
+
+
+def test_history_follows_a_renamed_schema_file(repo, tmp_path):
+    rel = "contracts/m/v1"
+    commit_dir(repo, rel, mini_files("m12-ren", [A_INT]))
+    commit_dir(
+        repo, rel, mini_files("m12-ren", [A_INT, {"name": "f", "type": "int", "default": 0}])
+    )
+    base = commit_dir(repo, rel, renamed(mini_files("m12-ren", [A_INT]), "renamed.avsc"))
+    f_string = {"name": "f", "type": "string", "default": ""}
+    head = pr(repo, rel, renamed(mini_files("m12-ren", [A_INT, f_string]), "renamed.avsc"))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert "REG" in checks(out)
+
+
+def with_extra(body):
+    files = proto_files(PROTO_AB, PROPS_AB, ["a"])
+    return {
+        **files,
+        "extra.proto": f'syntax = "proto3";\npackage m12;\nmessage Extra {{\n{body}}}\n',
+    }
+
+
+def test_deleting_a_sibling_proto_field_is_breaking(repo, tmp_path):
+    commit_dir(repo, "contracts/p/v1", with_extra(""))
+    base = commit_dir(repo, "contracts/p/v1", with_extra("  int32 y = 2;\n"))
+    code, out = run(repo, base, pr(repo, "contracts/p/v1", with_extra("")), tmp_path)
+    assert code == 1
+    assert checks(out) == {"BUF"}
+
+
+def test_buf_checks_every_prior_revision_of_the_dir(repo, tmp_path):
+    commit_dir(repo, "contracts/p/v1", with_extra("  int32 y = 2;\n"))
+    commit_dir(repo, "contracts/p/v1", with_extra(""))
+    base = commit_dir(repo, "contracts/p/v1", with_extra("  int32 x = 3;\n"))
+    head = pr(repo, "contracts/p/v1", with_extra("  int32 x = 3;\n  string y = 2;\n"))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert checks(out) == {"BUF"}
+
+
+def readers_file(files):
+    contract = yaml.safe_load(files["contract.yaml"])
+    contract["customProperties"].append({"property": "consumersFile", "value": "readers.yaml"})
+    return {
+        "contract.yaml": yaml.safe_dump(contract, sort_keys=False),
+        "schema.avsc": files["schema.avsc"],
+        "readers.yaml": files["consumers.yaml"],
+    }
+
+
+def test_removed_field_read_through_a_named_consumers_file_is_s06(repo, tmp_path):
+    f = {"name": "f", "type": "int", "default": 0}
+    base = commit_dir(
+        repo, "contracts/m/v1", readers_file(mini_files("m12-cf", [A_INT, f], readers=["a", "f"]))
+    )
+    head = pr(repo, "contracts/m/v1", readers_file(mini_files("m12-cf", [A_INT], readers=["a"])))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 1
+    assert checks(out) == {"S06"}
+    assert [r["id"] for r in read(out)["affected"]] == ["reader"]
+
+
+def test_duplicate_proto_field_number_is_lint(repo, tmp_path):
+    (repo / "README").write_text("x")
+    git(repo, "add", "README")
+    git(repo, "commit", "-qm", "init")
+    base = git(repo, "rev-parse", "HEAD")
+    files = proto_files("  string a = 1;\n  int32 b = 1;\n", PROPS_AB, ["a"])
+    code, out = run(repo, base, pr(repo, "contracts/p/v1", files), tmp_path)
+    assert code == 2
+    assert checks(out) == {"L05"}
+
+
+def test_missing_npx_is_infra_exit_3_with_a_report(repo, tmp_path, monkeypatch):
+    base = commit_dir(repo, "contracts/p/v1", proto_files(PROTO_AB, PROPS_AB, ["a"]))
+    head = pr(repo, "contracts/p/v1", proto_files(f"  // note\n{PROTO_AB}", PROPS_AB, ["a"]))
+    git_only = tmp_path / "bin"
+    git_only.mkdir()
+    (git_only / "git").symlink_to(shutil.which("git"))
+    monkeypatch.setenv("PATH", str(git_only))
+    code, out = run(repo, base, head, tmp_path)
+    assert code == 3
+    report = read(out)
+    assert (report["outcome"], checks(out)) == ("infra", {"INFRA"})
+    assert "npx" in report["findings"][0]["message"]

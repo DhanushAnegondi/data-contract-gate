@@ -94,3 +94,9 @@ def test_same_size_edit_with_preserved_mtime_is_committed(tmp_path):
     assert main([str(cases), "--out", str(out)]) == 0
     row = json.loads((out / "score.json").read_text())["cases"][0]
     assert (row["predicted"], row["exit"]) == ("safe", 0)
+
+
+def test_missing_or_empty_cases_dir_exits_2(tmp_path):
+    (tmp_path / "empty").mkdir()
+    for cases in (tmp_path / "missing", tmp_path / "empty"):
+        assert main([str(cases), "--out", str(tmp_path / "out")]) == 2

@@ -5,9 +5,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
+import yaml
 
-from contractgate.git import git
-from contractgate.history import prior_versions
+from contractgate.git import blob, git
+from contractgate.history import subject_history
 from contractgate.lint import custom, schema_format
 from contractgate.registry import DEFAULT_REGISTRY, request
 from contractgate.report import GateInfraError, PriorVersion
@@ -25,7 +26,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if branch != "main" or git(args.repo, "status", "--porcelain").strip():
             print(f"register: refused, needs a clean main (on {branch})")
             return 3
-        prior = prior_versions(args.repo, "HEAD", args.contract)
+        text = blob(args.repo, "HEAD", args.contract / "contract.yaml")
+        subject = custom(yaml.safe_load(text or "{}")).get("registrySubject")
+        prior = subject_history(args.repo, "HEAD", subject).versions if subject else []
         if not prior:
             print(f"register: {args.contract} has no committed versions on main")
             return 3
@@ -59,16 +62,20 @@ def _sync(client: httpx.Client, prior: list[PriorVersion]) -> int:
     )
     config = request(client, "GET", f"/config/{subject}", allow=(404,))
     live_mode = None if config.status_code == 404 else config.json()["compatibilityLevel"]
-    expected = [_canonical(v.schema_text, fmt) for v in prior[: len(live)]]
-    if live and (live_mode != mode or [_canonical(t, fmt) for t in live] != expected):
+    # the registry keeps one version per distinct schema: re-posting an earlier one returns its id
+    stored: dict[str, PriorVersion] = {}
+    for version in prior:
+        stored.setdefault(_canonical(version.schema_text, fmt), version)
+    expected = list(stored)
+    if live and (live_mode != mode or [_canonical(t, fmt) for t in live] != expected[: len(live)]):
         print(
             f"register: drift on {subject}: live mode {live_mode}, {len(live)} live versions "
-            f"are not a prefix of the {len(prior)} on main; nothing written"
+            f"are not a prefix of the {len(expected)} distinct on main; nothing written"
         )
         return 3
     if not live:
         request(client, "PUT", f"/config/{subject}", json={"compatibility": mode})
-    for version in prior[len(live) :]:
+    for version in [stored[text] for text in expected[len(live) :]]:
         body = {"schema": version.schema_text, "schemaType": SCHEMA_TYPES[fmt]}
         if (
             request(client, "POST", f"/subjects/{subject}", json=body, allow=(404,)).status_code
@@ -79,5 +86,5 @@ def _sync(client: httpx.Client, prior: list[PriorVersion]) -> int:
         if created.status_code == 409:
             print(f"register: {subject} v{version.version} rejected (409): {created.text[:300]}")
             return 1
-    print(f"register: {subject} in sync, {len(prior)} versions")
+    print(f"register: {subject} in sync, {len(expected)} versions from {len(prior)} on main")
     return 0

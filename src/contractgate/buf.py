@@ -3,7 +3,8 @@ import re
 import subprocess
 from pathlib import Path
 
-from contractgate.report import Finding, GateInfraError, PriorVersion
+from contractgate.history import DirRevision
+from contractgate.report import Finding, GateInfraError
 
 BUF = ["npx", "-y", "@bufbuild/buf@1.76.0"]
 BUF_FOUND_BREAKING = 100
@@ -24,12 +25,12 @@ BUF_CONFIG = json.dumps(
 FIELD_NAME = re.compile(r'with name "(\w+)"')
 
 
-def buf_breaking(
-    repo: Path, contract_dir: Path, prior: list[PriorVersion], head_dir: Path
-) -> list[Finding]:
+def buf_breaking(repo: Path, revisions: list[DirRevision], head_dir: Path) -> list[Finding]:
     out = []
-    for version in prior:
-        against = f"{repo.resolve()}/.git#ref={version.sha},subdir={contract_dir.as_posix()}"
+    for version in revisions:
+        against = (
+            f"{repo.resolve()}/.git#ref={version.sha},subdir={version.contract_dir.as_posix()}"
+        )
         done = subprocess.run(
             [
                 *BUF,
@@ -65,3 +66,29 @@ def buf_breaking(
                 )
             )
     return out
+
+
+def buf_build(head_root: Path, contract_dir: Path) -> list[Finding]:
+    done = subprocess.run(
+        [*BUF, "build", ".", "--error-format", "json"],
+        cwd=head_root / contract_dir,
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode not in (0, BUF_FOUND_BREAKING):
+        raise GateInfraError(f"buf build {contract_dir}: {done.stderr.strip()[:300]}")
+    return [
+        Finding(
+            "L05",
+            str(contract_dir),
+            None,
+            None,
+            None,
+            "lint",
+            None,
+            None,
+            f"{contract_dir}/{a['path']}:{a['start_line']}: {a['message']}",
+        )
+        # build prints its annotations on stderr, mixed with npx's own warnings
+        for a in (json.loads(x) for x in done.stderr.splitlines() if x.startswith("{"))
+    ]
