@@ -1,0 +1,5 @@
+id: proto-s07-mode-upgraded
+format: protobuf
+label: safe
+expect_check: S07
+why: compatibility BACKWARD -> FULL_TRANSITIVE.

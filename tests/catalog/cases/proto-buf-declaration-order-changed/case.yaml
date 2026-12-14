@@ -1,0 +1,5 @@
+id: proto-buf-declaration-order-changed
+format: protobuf
+label: safe
+expect_check: BUF
+why: bot and minor declared in the other order; numbers and types untouched, wire identical.

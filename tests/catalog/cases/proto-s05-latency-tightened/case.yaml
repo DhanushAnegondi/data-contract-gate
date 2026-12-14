@@ -1,0 +1,5 @@
+id: proto-s05-latency-tightened
+format: protobuf
+label: safe
+expect_check: S05
+why: SLA latency 5 m -> 3 m.

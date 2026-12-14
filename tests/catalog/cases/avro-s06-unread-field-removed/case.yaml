@@ -1,0 +1,5 @@
+id: avro-s06-unread-field-removed
+format: avro
+label: safe
+expect_check: S06
+why: revision_note (default '', no consumer) removed. Compatible and no consumer reads it.

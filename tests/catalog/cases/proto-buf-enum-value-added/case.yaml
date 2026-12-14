@@ -1,0 +1,5 @@
+id: proto-buf-enum-value-added
+format: protobuf
+label: safe
+expect_check: BUF
+why: enum ChangeKind gains CHANGE_KIND_NEW = 2. Adding a value deletes nothing.

@@ -1,0 +1,5 @@
+id: avro-s04-record-doc-edit
+format: avro
+label: safe
+expect_check: S04
+why: Record doc rewritten; every field default untouched.

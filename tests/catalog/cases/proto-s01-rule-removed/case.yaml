@@ -1,0 +1,5 @@
+id: proto-s01-rule-removed
+format: protobuf
+label: breaking
+expect_check: S01
+why: 'R005 (title length) removed: a rule removed changes the accepted domain (S01). Proto file unchanged.'

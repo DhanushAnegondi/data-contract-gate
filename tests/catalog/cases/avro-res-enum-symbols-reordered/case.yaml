@@ -1,0 +1,5 @@
+id: avro-res-enum-symbols-reordered
+format: avro
+label: safe
+expect_check: RES
+why: Same symbols, new order. Avro enum resolution is by name, not position.

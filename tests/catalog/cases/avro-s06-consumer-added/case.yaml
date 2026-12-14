@@ -1,0 +1,5 @@
+id: avro-s06-consumer-added
+format: avro
+label: safe
+expect_check: S06
+why: Only consumers.yaml gains a consumer; adding a reader changes impact, not the contract.

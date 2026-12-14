@@ -1,0 +1,5 @@
+id: avro-s01-owner-edit
+format: avro
+label: safe
+expect_check: S01
+why: A second team member added; owner members are on the safe list.

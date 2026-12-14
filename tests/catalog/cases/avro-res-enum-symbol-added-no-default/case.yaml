@@ -1,0 +1,5 @@
+id: avro-res-enum-symbol-added-no-default
+format: avro
+label: breaking
+expect_check: RES
+why: 'Enum symbol CATEGORIZE added, no enum default. Avro 5.5: a v1 reader meets an unknown writer symbol and errors (forward break).'

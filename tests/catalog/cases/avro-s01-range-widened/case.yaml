@@ -1,0 +1,5 @@
+id: avro-s01-range-widened
+format: avro
+label: breaking
+expect_check: S01
+why: R004 namespace between -2..32767 -> -2..65535. Widening is breaking in place (S01); schema unchanged.

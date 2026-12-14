@@ -1,0 +1,5 @@
+id: proto-buf-field-added-new-number
+format: protobuf
+label: safe
+expect_check: BUF
+why: edit_summary = 12 added with a never-used number; additive.

@@ -1,0 +1,5 @@
+id: avro-reg-field-removed-no-default
+format: avro
+label: breaking
+expect_check: REG
+why: 'shard (int, no default, read by no consumer) removed. Avro 5.2: a v1 reader without a default cannot read head data that lacks the field, so FULL fails.'

@@ -1,0 +1,6 @@
+id: avro-reg-trap-default-dropped
+format: avro
+label: breaking
+expect_check: REG
+why: '3-version FULL_TRANSITIVE trap (probe P1.2): v2 adds edit_flags with default, head drops that default. head vs v2 is compatible, head vs v1 is not (reader needs the field, v1 writer lacks it). Latest-only
+  check passes. S04 also fires.'

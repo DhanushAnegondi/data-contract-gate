@@ -1,0 +1,5 @@
+id: avro-s01-nullability-loosened
+format: avro
+label: breaking
+expect_check: S01
+why: edit_tag string -> ['null','string']. Loosening is breaking too (S01 either direction); REG also fires (v1 string reader cannot read null).

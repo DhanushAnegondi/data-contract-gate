@@ -1,0 +1,18 @@
+syntax = "proto3";
+package dcg.wiki;
+
+// RecentChange event, contract wiki-recentchange v1.
+
+message RecentChange {
+  string event_id = 1;
+  string wiki = 2;
+  string type = 3;
+  int32 namespace = 4;
+  string title = 5;
+  optional string user = 6;
+  bool bot = 7;
+  optional bool minor = 8;
+  int64 timestamp = 9;
+  optional int64 length_old = 10;
+  optional int64 length_new = 11;
+}

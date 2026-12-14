@@ -1,0 +1,5 @@
+id: avro-s05-latency-loosened
+format: avro
+label: breaking
+expect_check: S05
+why: SLA latency 5 m -> 15 m. A promise-only SLA loosened (S05); no rule reads it.

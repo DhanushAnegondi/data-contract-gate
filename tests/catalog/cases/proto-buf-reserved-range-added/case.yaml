@@ -1,0 +1,5 @@
+id: proto-buf-reserved-range-added
+format: protobuf
+label: safe
+expect_check: BUF
+why: '`reserved 100 to 110;` added with no field removed.'
