@@ -20,7 +20,7 @@ read again from 7 days of stream retention and 35 days of landing files. Facts:
   a non-transitive mode to every version it holds, so for a non-transitive mode the gate seeds only the latest prior
   version into its throwaway registry.
 - History and prior versions are keyed by registry subject, not by directory; two directories may not declare the same
-  subject (enforced from the next gate release).
+  subject (lint L14).
 - The gate reads the mode from the base contract; a downgrade in place is a breaking finding (S07).
 - Under FULL_TRANSITIVE any change to a field's accepted domain (in_set, nullability, range, length, regex, a rule
   added or removed), in either direction, is breaking in place (design section 6, S01).

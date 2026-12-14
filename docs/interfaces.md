@@ -54,7 +54,7 @@ Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>` (M1.4), 
 | `contractgate lint` | `[--base <sha>] [paths]` | 0; 2 |
 | `contractgate check` | `--repo <dir> --base <sha> --head <sha> --out <dir> [--subject-prefix P]` | 0 pass; 1 breaking; 2 lint; 3 infra (see below) |
 | `contractgate register` | `--contract <dir>` (refuses unless on `main` with a clean tree) | 0 in sync after backfill; 1 409 incompatible [P1]; 3 drift or infra |
-| `contractgate catalog` | `<cases dir> --out <dir>` | 0 zero errors, fp and fn, every breaking case fired its check; 1 otherwise |
+| `contractgate catalog` | `<cases dir> --out <dir>` | 0 zero errors, fp and fn, every breaking case fired its check; 1 otherwise; 2 cases dir missing or empty |
 | `contractgate explain` | `--report gate-report.json --out explain.md [--cache-dir <dir>]` | 0 always; with no `ANTHROPIC_API_KEY` it prints "skipped" and writes no file |
 | `dqkit run` | `[--checks-dir <dir>] [--only <id>]` (`--checks-dir` defaults to `DQ_CHECKS_DIR`) | 0 no error-severity violations; 1 violations; 2 a check crashed, a bad check file name, or a database error; also 2 when `--checks-dir`/`DQ_CHECKS_DIR`, `PG_DSN` or a selected check is missing |
 
@@ -316,9 +316,10 @@ def render(report: GateReport) -> str
 def exit_code(findings: Sequence[Finding]) -> int
 ```
 
-`prior_versions` is the one history resolver for `check`, `catalog` and `register`: first-parent history of `ref`,
-consecutive equal snapshots collapsed, `version` 1-based. It raises `GateInfraError` on a shallow repository or a
-contract dir present at `ref` with no history; a dir absent at `ref` returns `[]` (bootstrap). Direction:
+`subject_history(repo, ref, subject)` is the one history resolver for `check`, `catalog` and `register`: the
+first-parent commits of `ref` that hold any contract declaring `subject`, in any directory and under any schema file
+name; consecutive equal schemas collapsed, `version` 1-based. It raises `GateInfraError` on a shallow repository. A
+subject that no contract in the history of `ref` declares returns no versions (bootstrap). Direction:
 `backward` = new reader on old data, `forward` = old reader on new data.
 
 dqkit check files: `<id>.error.sql` / `<id>.warn.sql` return violating rows (zero rows = pass); `<id>.error.py` /

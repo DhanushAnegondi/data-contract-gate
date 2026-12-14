@@ -197,17 +197,18 @@ report; an infrastructure error stops with exit 3:
    schema file parses; field list, `required` and type agree with it; every consumer field exists; `customProperties`
    has registrySubject and compatibility. Against base, for an existing dir: contract id, major, registrySubject and
    format unchanged; a PR that drops a consumer changes nothing else. Two directories declaring the same registrySubject
-   are a lint error (enforced from the next gate release). Limit: lint does not compare logical types, so an ODCS
+   are a lint error (L14; `check` runs it, the standalone `lint` command does not). A changed Protobuf contract
+   must pass `buf build`, so a duplicate field number is a lint error (L05). Limit: lint does not compare logical types, so an ODCS
    `logicalType` that disagrees with the Avro `logicalType` passes lint; S03 catches a change to either one against a
    prior version. 20 malformed fixtures must all fail (result 3).
-3. Changed contracts: `git diff --name-only base...head -- contracts/`.
+3. Changed contracts: `git diff -z --name-only base...head -- contracts/` (NUL-separated, so paths may hold spaces).
 4. Prior versions, one resolver `prior_versions` for check, catalog and register, keyed by registry subject, not by
-   directory (enforced from the next gate release; today it follows the contract directory): the first-parent commits
+   directory: the first-parent commits
    of base, oldest first, that change any contract declaring the subject, each read with `git show <sha>:<path>` at
    the schema path that contract named then; consecutive equal snapshots collapsed. A head contract whose subject
    exists anywhere in the base tree uses that subject's history, so a moved or renamed directory keeps its old
-   versions. Git main is the record of registered versions. A subject present at base with empty history exits 3;
-   an empty baseline is a bootstrap only for a subject absent from the base tree. In CI the registry is an empty
+   versions. Git main is the record of registered versions. An empty baseline is a bootstrap only for a subject
+   absent from the whole base history. In CI the registry is an empty
    service container: the gate sets `PUT /config/{subject}` [A2.5] to the base contract's compatibility (global default
    NONE [P1.3]) and registers the prior versions in order into that throwaway registry; for a non-transitive mode only
    the latest prior, because Apicurio's check against all versions applies a non-transitive mode to every version.
