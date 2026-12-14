@@ -70,9 +70,9 @@ def limits(contract: dict) -> Limits:
 
 
 def _seconds(sla: dict) -> int:
-    after_hour = re.fullmatch(r"H\+(\d+)([smhd])", str(sla["value"]))
+    after_hour = re.fullmatch(r"H\+(\d+(?:\.\d+)?)([smhd])", str(sla["value"]))
     value, unit = after_hour.groups() if after_hour else (sla["value"], sla["unit"])
-    return int(value) * SECONDS[unit]
+    return round(float(value) * SECONDS[unit])
 
 
 def _ms(moment: datetime) -> int:

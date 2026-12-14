@@ -232,10 +232,10 @@ def test_main_with_unreachable_postgres_exits_3(monkeypatch):
 
 def tightened_contract(root):
     contract = yaml.safe_load(CONTRACT.read_text())
-    tighter = {"latency": 2, "warnViolationRate": 0.05, "dlqTriage": 1}
+    tighter = {"latency": (2, "m"), "warnViolationRate": (0.05, "percent"), "dlqTriage": (1, "h")}
     for sla in contract["slaProperties"]:
-        sla["value"] = tighter.get(sla["property"], sla["value"])
-        sla["unit"] = "h" if sla["property"] == "dlqTriage" else sla.get("unit")
+        if sla["property"] in tighter:
+            sla["value"], sla["unit"] = tighter[sla["property"]]
     user = next(p for p in contract["schema"][0]["properties"] if p["name"] == "user")
     user["quality"][0]["mustBeLessOrEqualTo"] = 0.4
     folder = root / "wiki.recentchange" / "v1"
