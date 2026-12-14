@@ -1,7 +1,7 @@
 # Catalog labels (frozen)
 
 60 cases: 30 breaking, 30 safe; Avro 40 (20/20), Protobuf 20 (10/10). Labels derive from design s6 step 8 (S01..S07), the Avro 1.12 resolution rules (docs/sources/avro.md A5),
-buf `breaking.use: [FILE]` (A7) and the Apicurio probes (docs/evidence/m0-probes.md); never from gate code. `expect_check` is the check that must fire for a breaking case
+buf `breaking.use: [FILE]` (A7) and the Apicurio probes (docs/evidence/tool-probes.md); never from gate code. `expect_check` is the check that must fire for a breaking case
 and the check the case exercises for a safe one (it must stay quiet). Other checks may co-fire on a breaking case (noted in the why); a safe case fires nothing.
 Machine verdict: Avro head is posted to a throwaway Apicurio 3.4.0 subject `m12b-<id>` (mode = base contract's compatibility, priors registered in order, head checked against all versions);
 Protobuf head runs `buf breaking . --against <prior>` for every prior with `breaking.use: [FILE]`. Twelve of the 60 were held back during development and added after the gate was fixed; they are scored as development cases now.

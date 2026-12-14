@@ -19,14 +19,14 @@ sys	0m2.301s
 latency_exit=0
 exit=0
 
-$ RUN_PERF=1 uv run pytest tests/integration/test_m13_seams.py -q -k perf -s; echo pytest_exit=$?
+$ RUN_PERF=1 uv run pytest tests/integration/test_stream_seams.py -q -k perf -s; echo pytest_exit=$?
 at: 2026-12-14T05:27:16Z
 
 confirm per message 1730 msg/s; batch of 1000 34461 msg/s; batch of 100 p99 6.1 ms
 .
 =============================== warnings summary ===============================
-tests/integration/test_m13_seams.py::test_publish_batch_of_100_p99_under_20_ms
-  <repo>/tests/integration/test_m13_seams.py:71: DeprecationWarning: BlockingConnection is deprecated and will be removed in Pika 2.0. Use Connection instead, which runs its own IOLoop on a background thread and provides a thread-safe blocking API that does not stall heartbeats on slow message processing. See https://pika.github.io/pika/latest/modules/adapters/thread_safe/
+tests/integration/test_stream_seams.py::test_publish_batch_of_100_p99_under_20_ms
+  <repo>/tests/integration/test_stream_seams.py:71: DeprecationWarning: BlockingConnection is deprecated and will be removed in Pika 2.0. Use Connection instead, which runs its own IOLoop on a background thread and provides a thread-safe blocking API that does not stall heartbeats on slow message processing. See https://pika.github.io/pika/latest/modules/adapters/thread_safe/
     conn = pika.BlockingConnection(pika.URLParameters(AMQP))
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
@@ -51,3 +51,4 @@ exit=0
 # Correction (2026-12-14): the note above is wrong about the batch wait. The producer sets produced_at_ms
 # after the batch has filled (src/wikistream/producer.py:146-148), so the latency runs from batch encoding to
 # validator commit and does not include the wait for the batch to fill.
+# Note: the test file had an older name at capture time; the path above is its current name.

@@ -21,7 +21,7 @@ file named next to it, which holds the command and its verbatim output.
 | Validator throughput with 1% bad records | 4,943 / 6,439 / 8,185 records/s (3 runs of 100,000; the live pipeline ran at the same time) | perf.txt |
 | Latency from producer to validator commit, live | p50 515 ms, p99 1,009 ms (from producer batch encoding to validator commit; see the correction note in perf.txt) | perf.txt |
 | An independent recompute from the raw stream matches the hourly mart | 399 of 399 (wiki, hour) rows equal on all 6 measures; 0 mismatches | recompute.md |
-| No raw editor name is stored | 0 hits in 85,377 Postgres text values and 142 Parquet files | pii-check.txt |
+| No raw editor names found in the scanned Postgres values or landing files | 0 hits in 85,377 Postgres text values and 142 Parquet files | pii-check.txt |
 
 Not proven in this run:
 - Daily mart on live data: the run day was not closed (the guard refused it, as designed). The daily job is

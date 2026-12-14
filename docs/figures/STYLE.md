@@ -1,4 +1,4 @@
-# Figure style for internal figures (M4.1 part B)
+# Figure style for internal figures
 Studied: the figures of one public article on agent harnesses (4 figures measured from screenshots kept outside the
 repo; nothing copied). Palette values below are the most frequent pixel colours, measured, at 1456 px wide.
 ## Palette (hex, measured)

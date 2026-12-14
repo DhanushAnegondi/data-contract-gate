@@ -1,7 +1,7 @@
 # DE-08 design: data contract gate on Wikimedia recentchange
 
 Status: proposed, amended twice after design review; the changes are listed in s13.
-Citations: `[wm-5]`, `[A2.4]`, ... are cards in `docs/sources/*.md`; `[P1.1]` is probe P1 finding 1 in `docs/evidence/m0-probes.md`.
+Citations: `[wm-5]`, `[A2.4]`, ... are cards in `docs/sources/*.md`; `[P1.1]` is probe P1 finding 1 in `docs/evidence/tool-probes.md`.
 "unverified": a tool fact with no card or probe, proved by its owner unit's test. "est": unmeasured, the load test measures it.
 Interfaces (CLI, env, signatures, headers, report schema): `docs/interfaces.md`. First contract: `contracts/wiki.recentchange/v1/`.
 
@@ -68,7 +68,7 @@ All are RabbitMQ streams (`x-queue-type=stream` [rmq-1]), single node, one order
 | rc.dlq | 14D, 2 GB | producer, validator, translator | replay | the failing stage's input bytes (raw JSON for P01) |
 | rc.v2.clean | 7D, 10 GB | translator, replay (T01) | lander after migration | v2 wire bytes |
 
-Retention (streaming rule 12): detection 24 h + fix 3 d + catch-up (10k at >= 1k/s est = 10 s) = about 4 d < 7 d.
+Retention: detection 24 h + fix 3 d + catch-up (10k at >= 1k/s est = 10 s) = about 4 d < 7 d.
 Headers: interfaces section 4. Each delivery carries `x-stream-offset` [P2.1]; the validator copies it to `src_offset`.
 Ordering promise: rc.clean holds non-replayed records in rc.raw offset order (one validator, one publishing channel,
 batches published in order). Replayed records carry `replay=1` and an older `src_offset`. A crash can repeat up to one

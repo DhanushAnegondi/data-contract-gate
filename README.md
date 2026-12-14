@@ -163,7 +163,7 @@ it skipped, writes no note and exits 0. With a key, it can reuse a cached note. 
 missing or the API call fails, it writes a template note. The CI step is `continue-on-error`.
 
 The note is scored by code graders on 6 labeled cases, repeated 3 times, in
-[fix1](tests/evals/explain/results/live-2026-12-14-fix1.json) (prompt version 2): all 3 runs passed all 6 cases, and
+[the second run](tests/evals/explain/results/live-2026-12-14-fix1.json) (prompt version 2): all 3 runs passed all 6 cases, and
 each of the 7 graders passed 18 of 18. Across the 18 notes, the mean API cost was about 0.0082 USD per note and the
 median generation time 4.14 s. Six cases is a small set. In them, each note's affected-consumer list matched the gate
 report, and no note held a string that the case forbade. That does not show that every note is right.
@@ -181,7 +181,7 @@ report, and no note held a string that the case forbade. That does not show that
 | The daily job refuses an open day | exit 2; 0 rows compared; a closed live day was not run | [daily.txt](docs/evidence/live/daily.txt) |
 | Registry outage | 107 records committed during a 3.2 s stop | [drill-registry-outage.txt](docs/evidence/live/drill-registry-outage.txt) |
 
-The probes that fixed the tool facts before design are in [m0-probes.md](docs/evidence/m0-probes.md).
+The probes that fixed the tool facts before design are in [tool-probes.md](docs/evidence/tool-probes.md).
 
 ## Known limits
 
