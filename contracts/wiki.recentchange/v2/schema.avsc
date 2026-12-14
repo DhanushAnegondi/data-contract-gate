@@ -1,0 +1,19 @@
+{
+  "type": "record",
+  "name": "RecentChange",
+  "namespace": "dcg.wiki",
+  "doc": "One Wikimedia recentchange event (schema /mediawiki/recentchange/1.0.1). Contract wiki-recentchange v2.",
+  "fields": [
+    {"name": "event_id", "type": "string", "doc": "meta.id, unique id of the event"},
+    {"name": "wiki", "type": "string", "doc": "wfWikiID, e.g. enwiki"},
+    {"name": "type", "type": "string", "doc": "edit, new, log, categorize or external"},
+    {"name": "namespace", "type": "int", "doc": "-1 for log events"},
+    {"name": "title", "type": "string", "doc": "full page name"},
+    {"name": "editor", "type": ["null", "string"], "default": null, "doc": "rc_user_text, v1 user renamed; an IP address for logged-out editors"},
+    {"name": "bot", "type": "boolean"},
+    {"name": "minor", "type": ["null", "boolean"], "default": null, "doc": "absent on log events"},
+    {"name": "event_ts", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Unix time in milliseconds (v1 timestamp x 1000)"},
+    {"name": "length_old", "type": ["null", "long"], "default": null, "doc": "page length in bytes before the change"},
+    {"name": "length_new", "type": ["null", "long"], "default": null, "doc": "page length in bytes after the change"}
+  ]
+}
