@@ -76,3 +76,29 @@ def test_refuses_off_main_or_with_a_dirty_tree(repo):
     git(repo, "checkout", "-q", "main")
     (repo / "dirty").write_text("x")
     assert register(repo) == 3
+
+
+C = {"name": "c", "type": ["null", "string"], "default": None}
+
+
+def test_returning_to_an_earlier_schema_adds_no_version_and_retry_agrees(
+    repo, cleanup_subjects, capsys
+):
+    name = subject("aba")
+    cleanup_subjects.append(name)
+    for fields in ([A], [A, B], [A], [A, C]):
+        commit_dir(repo, REL, mini_files(name, fields))
+    first = register(repo), capsys.readouterr().out
+    retry = register(repo), capsys.readouterr().out
+    assert first == retry
+    assert first[0] == 0
+    live = [
+        [
+            f["name"]
+            for f in json.loads(
+                httpx.get(f"{REGISTRY_URL}/subjects/{name}/versions/{v}").json()["schema"]
+            )["fields"]
+        ]
+        for v in live_versions(name)
+    ]
+    assert live == [["a"], ["a", "b"], ["a", "c"]]

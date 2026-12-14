@@ -62,16 +62,20 @@ def _sync(client: httpx.Client, prior: list[PriorVersion]) -> int:
     )
     config = request(client, "GET", f"/config/{subject}", allow=(404,))
     live_mode = None if config.status_code == 404 else config.json()["compatibilityLevel"]
-    expected = [_canonical(v.schema_text, fmt) for v in prior[: len(live)]]
-    if live and (live_mode != mode or [_canonical(t, fmt) for t in live] != expected):
+    # the registry keeps one version per distinct schema: re-posting an earlier one returns its id
+    stored: dict[str, PriorVersion] = {}
+    for version in prior:
+        stored.setdefault(_canonical(version.schema_text, fmt), version)
+    expected = list(stored)
+    if live and (live_mode != mode or [_canonical(t, fmt) for t in live] != expected[: len(live)]):
         print(
             f"register: drift on {subject}: live mode {live_mode}, {len(live)} live versions "
-            f"are not a prefix of the {len(prior)} on main; nothing written"
+            f"are not a prefix of the {len(expected)} distinct on main; nothing written"
         )
         return 3
     if not live:
         request(client, "PUT", f"/config/{subject}", json={"compatibility": mode})
-    for version in prior[len(live) :]:
+    for version in [stored[text] for text in expected[len(live) :]]:
         body = {"schema": version.schema_text, "schemaType": SCHEMA_TYPES[fmt]}
         if (
             request(client, "POST", f"/subjects/{subject}", json=body, allow=(404,)).status_code
@@ -82,5 +86,5 @@ def _sync(client: httpx.Client, prior: list[PriorVersion]) -> int:
         if created.status_code == 409:
             print(f"register: {subject} v{version.version} rejected (409): {created.text[:300]}")
             return 1
-    print(f"register: {subject} in sync, {len(prior)} versions")
+    print(f"register: {subject} in sync, {len(expected)} versions from {len(prior)} on main")
     return 0
