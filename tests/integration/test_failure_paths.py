@@ -1,4 +1,3 @@
-import http.server
 import json
 import queue
 import re
@@ -10,6 +9,7 @@ from types import SimpleNamespace
 
 import psycopg
 import pytest
+from tests.fakes import webhook
 from tests.integration import test_validator_flow as flow
 from tests.integration.test_validator_flow import (
     ADMIN,
@@ -187,50 +187,48 @@ def test_the_lander_takes_its_session_lock_again_after_its_connection_dies(
     assert locks_seen_across_a_postgres_restart(env.dsn, monkeypatch, lander, []) == [1, 1]
 
 
-def test_a_halt_pages_through_obskit_so_the_webhook_fires(env, monkeypatch):
-    got = []
+class _Stop(Exception): ...
 
-    class Hook(http.server.BaseHTTPRequestHandler):
-        def do_POST(self):
-            got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-            self.send_response(204)
-            self.end_headers()
 
-        def log_message(self, *args):
-            pass
+def halt_and_poll(env, monkeypatch, polls):
+    event = json.loads(fixture_lines(1)[0])
+    produce(env, [json.dumps(event | {"timestamp": event["timestamp"] * 1000})] * 500)
+    slept = []
 
-    srv = http.server.HTTPServer(("127.0.0.1", 0), Hook)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    monkeypatch.setenv("ALERT_WEBHOOK_URL", f"http://127.0.0.1:{srv.server_port}/hook")
-    ctx = validator.context(env.dir)
-    pending = validator.Pending(first=0, last=599, n_in=600, n_out=600)
-    with psycopg.connect(env.dsn, autocommit=True) as c:
-        assert validator._commit(c, ctx, pending, (600, 500)) is True
-    srv.shutdown()
-    assert [(a["severity"], a["check_id"]) for a in got] == [("page", "maxViolationRate")]
+    def sleep(s):
+        slept.append(s)
+        if len(slept) == polls:
+            raise _Stop
+
+    clock = SimpleNamespace(sleep=sleep, monotonic=time.monotonic, time=time.time)
+    monkeypatch.setattr(validator, "time", clock)
+    with pytest.raises(_Stop):
+        validator.main(["--contract", str(env.dir)])
+    return slept
+
+
+def test_a_halt_page_the_webhook_failed_arrives_on_the_next_poll(env, monkeypatch):
+    with webhook([500]) as (url, got):
+        monkeypatch.setenv("ALERT_WEBHOOK_URL", url)
+        assert halt_and_poll(env, monkeypatch, 2) == [30, 30]
+    page = ("halt:wiki-recentchange:1", "page", "maxViolationRate")
+    assert [(status, key, a["severity"], a["check_id"]) for status, key, a in got] == [
+        (500, *page),
+        (204, *page),
+    ]
     assert scalar(env, "select count(*) from ops.alert where severity = 'page'") == 1
 
 
-def test_a_commit_that_fails_after_the_halt_row_sends_no_webhook_post(env, monkeypatch):
-    posts = []
-    monkeypatch.setattr(
-        "obskit.sink.urllib.request.urlopen",
-        lambda req, timeout: posts.append(req.full_url) or SimpleNamespace(close=lambda: None),
-    )
-    monkeypatch.setenv("ALERT_WEBHOOK_URL", "http://127.0.0.1:9/hook")
-    real = validator._open_halt
-
-    def open_then_fail(*args):
-        real(*args)
+def test_a_halt_whose_commit_fails_sends_no_page(env, monkeypatch):
+    def fail(*args):
         raise psycopg.OperationalError("commit failed")
 
-    monkeypatch.setattr(validator, "_open_halt", open_then_fail)
-    pending = validator.Pending(first=0, last=599, n_in=600, n_out=600)
-    with psycopg.connect(env.dsn, autocommit=True) as c:
-        with pytest.raises(psycopg.OperationalError):
-            validator._commit(c, validator.context(env.dir), pending, (600, 500))
-    assert posts == []
-    assert scalar(env, "select count(*) from ops.alert where severity = 'page'") == 0
+    monkeypatch.setattr(validator, "alert", fail)
+    with webhook() as (url, got):
+        monkeypatch.setenv("ALERT_WEBHOOK_URL", url)
+        assert halt_and_poll(env, monkeypatch, 2) == [1, 2]
+    assert got == []
+    assert scalar(env, "select count(*) from ops.halt") == 0
 
 
 class _Done(Exception): ...

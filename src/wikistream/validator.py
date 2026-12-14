@@ -148,7 +148,6 @@ class Pending:
 
 
 def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> bool:
-    page = None
     try:
         with conn.transaction():
             if not ledger.insert_commit(
@@ -190,18 +189,27 @@ def _commit(conn, ctx: Context, p: Pending, halt: tuple[int, int] | None) -> boo
             )
             ledger.heartbeat(conn, CONSUMER, ctx.contract, 1)
             if halt is not None:
-                page = _open_halt(conn, ctx, p.last, *halt)
+                _open_halt(conn, ctx, p.last, *halt)
     except _Fenced:
         return False
-    if page is not None and (url := os.environ.get("ALERT_WEBHOOK_URL")):
-        notify(url, page)
     return True
 
 
 class _Fenced(Exception): ...
 
 
-def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: int) -> Alert | None:
+def _page(ctx: Context, halt_id: int, reason: str) -> Alert:
+    return Alert(
+        "maxViolationRate",
+        ctx.contract,
+        "page",
+        ctx.owner,
+        reason,
+        f"halt:{ctx.contract}:{halt_id}",
+    )
+
+
+def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: int) -> None:
     reason = f"breaker: {window_dlq} of {window_in} dead-lettered in {WINDOW_S} s"
     row = conn.execute(
         "insert into ops.halt (contract, opened_at, reason, window_in, window_dlq, at_offset)"
@@ -209,24 +217,15 @@ def _open_halt(conn, ctx: Context, at_offset: int, window_in: int, window_dlq: i
         " on conflict (contract) where closed_at is null do nothing returning halt_id",
         (ctx.contract, reason, window_in, window_dlq, at_offset),
     ).fetchone()
-    if row is None:
-        return None
-    page = Alert(
-        "maxViolationRate",
-        ctx.contract,
-        "page",
-        ctx.owner,
-        reason,
-        f"halt:{ctx.contract}:{row[0]}",
-    )
-    return page if alert(conn, page) else None
+    if row is not None:
+        alert(conn, _page(ctx, row[0], reason))
 
 
-def _halted(conn, contract: str) -> bool:
+def _halted(conn, contract: str) -> tuple[int, str] | None:
     return conn.execute(
-        "select exists (select 1 from ops.halt where contract = %s and closed_at is null)",
+        "select halt_id, reason from ops.halt where contract = %s and closed_at is null",
         (contract,),
-    ).fetchone()[0]
+    ).fetchone()
 
 
 def _suppress_until(conn, contract: str) -> int:
@@ -352,6 +351,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         code = run(ctx, stream, conn)
                     finally:
                         stream.close()
+                    hook = os.environ.get("ALERT_WEBHOOK_URL")
+                    if code == HALTED and hook and (halt := _halted(conn, ctx.contract)):
+                        notify(hook, _page(ctx, *halt))
             except (
                 RegistryUnavailable,
                 BrokerUnavailable,

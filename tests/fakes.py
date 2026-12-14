@@ -1,5 +1,9 @@
+import http.server
+import json
+import threading
 import time
 from collections import defaultdict
+from contextlib import contextmanager
 
 from wikistream import wire
 from wikistream.rmq import Delivery
@@ -71,3 +75,27 @@ class FakeSchemaCache:
             if known == schema:
                 return schema_id
         raise UnknownSchemaId("schema not under subject")
+
+
+@contextmanager
+def webhook(statuses=()):
+    replies, got = list(statuses), []
+
+    class Hook(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            status = replies.pop(0) if replies else 204
+            got.append((status, self.headers["Idempotency-Key"], body))
+            self.send_response(status)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Hook)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_port}/hook", got
+    finally:
+        srv.shutdown()
+        srv.server_close()
