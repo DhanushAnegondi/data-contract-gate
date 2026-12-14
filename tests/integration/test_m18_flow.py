@@ -11,6 +11,7 @@ import psycopg
 import pytest
 import yaml
 from psycopg import sql
+from tests.registry import drop_subjects
 
 from wikistream import producer, sunset, translate, wire
 from wikistream.rmq import Stream
@@ -84,6 +85,7 @@ def env(tmp_path, monkeypatch):
         ctx=translate.context(base / "v1", base / "v2"),
     )
     stream.close()
+    drop_subjects(REGISTRY, [f"m18-{tag}.v1", f"m18-{tag}.v2"])
     ch = pika.BlockingConnection(pika.URLParameters(AMQP)).channel()
     for name in names:
         ch.queue_delete(name)

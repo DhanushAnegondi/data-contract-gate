@@ -6,6 +6,7 @@ import uuid
 import httpx
 import pika
 import pytest
+from tests.registry import drop_subjects
 from tests.unit.wikistream.test_rmq import (
     test_consume_starts_at_offset_then_ticks_idle_then_sees_new_records,
     test_read_range_is_half_open_ordered_and_returns_at_the_tail,
@@ -106,7 +107,18 @@ def test_publish_batch_of_100_p99_under_20_ms():
     assert publish_rates()[2] < 20
 
 
+REGISTERED = []
+
+
+@pytest.fixture(autouse=True)
+def drop_registered():
+    yield
+    drop_subjects(REGISTRY, REGISTERED)
+    REGISTERED.clear()
+
+
 def register(subject, schema):
+    REGISTERED.append(subject)
     r = httpx.post(f"{REGISTRY}/subjects/{subject}/versions", json={"schema": json.dumps(schema)})
     r.raise_for_status()
     return r.json()["id"]
