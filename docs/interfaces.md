@@ -46,23 +46,41 @@ Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>` (M1.4), 
 | `wikistream land` | none (env `LANDER_STREAM`) | runs; 4 fenced |
 | `wikistream hourly` | `[--once] [--rebuild --from-hour H --to-hour H]` | 0; 3 infra |
 | `wikistream daily-inputs` | `--day YYYY-MM-DD --out <list file>` | 0; 2 day not closed (event watermark < D + 2 d 01:00) |
-| `wikistream load-daily` | `--day D --input <dir> --max-file-id N` | 0; 2 bad input or N below the stored `max_file_id` of D |
+| `wikistream load-daily` | `--day D --input <dir> --max-file-id N` | 0; 2 bad input (no Parquet files, no `_SUCCESS` marker in `<dir>`, no rows, wrong columns) or N below the stored `max_file_id` of D |
 | `wikistream translate` | `--from-contract <v1 dir> --to-contract <v2 dir>` | runs; 4 fenced |
 | `wikistream consumer-seen` | `--id <consumer> --contract <id> --major N` | 0 |
-| `wikistream sunset-check` | `--contract <id>` | 0 (alerts written) |
+| `wikistream sunset-check` | `--contract <id> [--today YYYY-MM-DD]` | 0 (alerts written, also a `warn` for each undeclared v1 reader); 2 config |
 | `wikistream retire` | `--contract <id> --major N` | 0 retired; 1 refused (before sunset, or a declared non-internal consumer lacks `migrated_to`) |
 | `contractgate lint` | `[--base <sha>] [paths]` | 0; 2 |
-| `contractgate check` | `--repo <dir> --base <sha> --head <sha> --out <dir>` | 0 pass; 1 breaking; 2 lint; 3 infra (shallow clone, empty history of an existing dir, tool or registry error) |
+| `contractgate check` | `--repo <dir> --base <sha> --head <sha> --out <dir> [--subject-prefix P]` | 0 pass; 1 breaking; 2 lint; 3 infra (see below) |
 | `contractgate register` | `--contract <dir>` (refuses unless on `main` with a clean tree) | 0 in sync after backfill; 1 409 incompatible [P1]; 3 drift or infra |
 | `contractgate catalog` | `<cases dir> --out <dir>` | 0 zero errors, fp and fn, every breaking case fired its check; 1 otherwise |
-| `contractgate explain` | `--report gate-report.json --out explain.md` | 0 always, also with no API key (writes "skipped") |
-| `dqkit run` | `[--checks-dir] [--only <id>]` | 0 no error-severity violations; 1 violations; 2 a check crashed |
+| `contractgate explain` | `--report gate-report.json --out explain.md [--cache-dir <dir>]` | 0 always; with no `ANTHROPIC_API_KEY` it prints "skipped" and writes no file |
+| `dqkit run` | `[--checks-dir <dir>] [--only <id>]` (`--checks-dir` defaults to `DQ_CHECKS_DIR`) | 0 no error-severity violations; 1 violations; 2 a check crashed, a bad check file name, or a database error; also 2 when `--checks-dir`/`DQ_CHECKS_DIR`, `PG_DSN` or a selected check is missing |
+
+`contractgate check` exit 3: any `GateInfraError`. The report then holds one finding with check `INFRA` and class
+`infra`, and no other step runs. Causes: a shallow clone; a failed `git` command or `git archive`; a contract dir
+present at `--base` with no history; a registry connection error or HTTP error status; a `buf breaking` run that exits
+with a code other than 0 or its "found breaking" code. `exit_code` ranks infra (3) above lint (2) above breaking (1).
+`--subject-prefix` (default `gate-`) is put before each `registrySubject`, so the check uses a throwaway subject in the
+registry and not the real one. `catalog` passes `catalog-<case id>-`. `check` writes `gate-report.json` and
+`gate-comment.md` into `--out`.
+
+`contractgate explain` reads the report and writes the note to `--out`, plus the same result as JSON beside it (`--out`
+with suffix `.json`). Cache: one `<sha256>.json` per report in `--cache-dir` (default `.cache/contractgate-explain`);
+the key covers the findings, the affected consumers without `contact`, the model and the prompt version. If the
+`anthropic` package (extra `llm`) is missing, or the API call fails or returns a bad note, it writes a deterministic
+template note instead. A report with no findings, or outcome `pass`, also gets the template. It exits 0 in every case.
+
+`wikistream reconcile` bounds the `rc.clean` read with `Stream.offset_at`. It takes the newest validator commit time
+before offset A, subtracts 60 s, and reads `rc.clean` from `offset_at(rc.clean, that time)` to the tail. With no such
+commit it reads from offset 0.
 
 ## 3. Environment variables
 
 | Name | Used by | Value |
 |---|---|---|
-| `PG_DSN` | all services, dqkit, obskit wiring | `postgresql://dcg_app:...@postgres:5432/dcg` |
+| `PG_DSN` | all services, dqkit (required), obskit wiring | `postgresql://dcg_app:...@postgres:5432/dcg` |
 | `RABBITMQ_URL` | producer, validator, replay, reconcile, lander, translator | `amqp://...@rabbitmq:5672/%2F` |
 | `REGISTRY_URL` | producer, validator, replay, translator, contractgate | `http://registry:8080/apis/ccompat/v7` [A2.1] |
 | `SCHEMA_CACHE_DIR` | producer, validator, replay, translator, lander | `/var/lib/dcg/schemas` (one `{id}.avsc` per schema id) |
@@ -73,11 +91,12 @@ Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>` (M1.4), 
 | `WIKI_SSE_URL` | producer | `https://stream.wikimedia.org/v2/stream/recentchange` [wm-1] |
 | `WIKI_UA` | producer | `data-contract-gate/<version> (<contact>)` [wm-4] |
 | `ALERT_WEBHOOK_URL` | obskit | optional |
-| `DQ_CHECKS_DIR` | dqkit | `dq/checks` |
-| `ANTHROPIC_API_KEY` | explain | optional [cl-4] |
+| `DQ_CHECKS_DIR` | dqkit | `dq/checks`; default for `--checks-dir`, one of the two is required |
+| `DQ_SEARCH_PATH` | dqkit | optional, comma list of schemas (spaces removed); sets the session `search_path` |
+| `ANTHROPIC_API_KEY` | explain | optional [cl-4]; unset = explain skips |
 
 Tunables are constants in code, not env (one value each): batch 1,000 / 10 ms, idle tick 10 ms, prefetch 2,000,
-commit 1 s / 10,000, lander flush 60 s / 50,000, hourly loop 60 s. Breaker and lateness values come from the contract
+commit 1 s / 10,000, lander flush 60 s / 50,000, hourly loop 60 s. The lander prefetch equals its flush size (50,000). Breaker and lateness values come from the contract
 `slaProperties`. The monitor reads Postgres only (`ops.metric`, `ops.dlq_index`, `ops.consumer_version`).
 
 ## 4. Message headers
@@ -130,6 +149,7 @@ class Stream:
     def consume(self, stream: str, offset: int, prefetch: int, idle_s: float) -> Iterator[Delivery | None]
     def read_range(self, stream: str, start: int, end: int) -> Iterator[Delivery]
     def tail_offset(self, stream: str) -> int
+    def offset_at(self, stream: str, ts_s: float) -> int
     def publish_batch(self, stream: str, messages: Sequence[tuple[bytes, dict[str, object]]]) -> None
     def ack(self, tag: int) -> None
     def close(self) -> None
@@ -139,6 +159,9 @@ class Stream:
 /schemas/ids/{id}/subjects`; the id must be listed under `subject`, else `UnknownSchemaId` (D02); a fetched schema is
 written to disk before return. Registry not reachable: `RegistryUnavailable` (transient). `id_for`: lookup only
 (`POST /subjects/{subject}` [A2.2]), never registers; not found: `UnknownSchemaId`.
+
+`unit` of a `Rule` sets the unit of the field in `not_after_produced` and `not_before_produced`: `s` (seconds,
+default) or `ms`. `value` is in seconds in both cases.
 
 `wire.decode` is the one decode path for validator, lander, translator and replay. Returns (schema id, record).
 Errors: `WireError` (D01: magic byte, short payload), `UnknownSchemaId` (D02), `DecodeError` (D03: any fastavro error,
@@ -153,6 +176,8 @@ undone inside `decode` (option or conversion unverified, M1.3 test).
 - `read_range`: deliveries with `start <= offset < end` in order, then returns; `end` is clamped to `tail_offset()` at
   call time, so it returns at the tail and never waits for new records. A `start` below the first retained offset
   begins at the first retained one (unverified, M1.3 test). Acks internally on its own channel.
+- `offset_at`: the offset of the first message at or after `ts_s` (epoch seconds, cut to whole seconds); the tail
+  offset when no message is that new or the stream gives none within 0.5 s.
 - `tail_offset`: the offset the next published message will get (exclusive end now). Mechanism unverified [rmq-8];
   M1.3 proves it against the broker.
 - `publish_batch`: publishes every message in order, then waits once for all confirms [rmq-6]; returns only when all
@@ -171,7 +196,8 @@ class Rule:
     check: Literal["min_length", "length_between", "regex", "in_set", "between", "not_null",
                    "not_after_produced", "not_before_produced"]
     value: object
-def load_rules(contract: dict) -> list[Rule]
+    unit: str = "s"
+def load_rules(contract: dict) -> list[Rule]  # unit: "ms" if the property has customProperties unit = ms, else "s"
 def evaluate(rows: list[dict], produced_at_ms: list[int], rules: Sequence[Rule]) -> list[str | None]
 
 # wikistream.validator (M1.3): pure core, Breaker, shell in main()
@@ -191,13 +217,18 @@ class Breaker:
     def __init__(self, max_rate: float, window_s: int, min_records: int) -> None
     def add(self, now_s: float, n_in: int, n_dlq: int) -> bool
 
+# System rules (dead-letter rule ids not in the contract): P01 producer, D01-D04 validator, T01 translator.
+# D01 wire error, D02 unknown schema id, D03 decode error,
+# D04 header `produced_at_ms` missing or not an int (a bool is not an int); the record is dead-lettered
+# with the decoded schema id and never reaches the contract rules.
+
 # wikistream.landing (M1.4): pure
 def to_landing_row(record: dict, major: int, src_offset: int, produced_at_ms: int, salt: bytes) -> dict
 
 # wikistream.hourly (M1.4): pure core beside its shell
 def hourly_rows(table: pa.Table) -> list[dict]
 
-# obskit (M1.5): pure checks plus two writers; imports only psycopg and the stdlib
+# obskit (M1.5): pure checks plus three writers; imports only psycopg and the stdlib
 @dataclass(frozen=True, slots=True)
 class Result:
     check_id: str
@@ -213,14 +244,20 @@ class Alert:
     owner: str
     message: str
     dedup_key: str
-def freshness(subject: str, newest_ms: int, now_ms: int, max_age_s: int) -> Result
+def freshness(subject: str, newest_ms: int | None, now_ms: int, max_age_s: int) -> Result  # None: age inf, ok False
 def null_rate(subject: str, nulls: int, total: int, max_pct: float) -> Result
 def violation_rate(subject: str, n_dlq: int, n_in: int, max_pct: float) -> Result
-def gaps(ranges: Sequence[tuple[int, int]]) -> list[tuple[int, int]]
+def gaps(ranges: Sequence[tuple[int, int]]) -> list[tuple[int, int]]  # holes between sorted ranges
+def gap_count(subject: str, ranges: Sequence[tuple[int, int]]) -> Result  # value = offsets in holes, limit 0
 def dlq_age(subject: str, oldest_failed_ms: int | None, now_ms: int, max_age_s: int) -> Result
-def missing_values(subject: str, expected: set[str], seen: set[str]) -> Result
+def dlq_depth(subject: str, depth: int, max_depth: int) -> Result  # value = depth, ok if depth <= max_depth
+def missing_values(subject: str, expected: set[str], seen: set[str]) -> Result  # value = len(expected - seen), limit 0
 def record(conn, results: Sequence[Result]) -> None
 def alert(conn, alert: Alert, webhook_url: str | None = None) -> bool
+def resolve(conn, dedup_key: str) -> bool  # closes the open alert with this key; True if one was closed
+
+# wikistream.monitor (not in obskit): one pass of the monitor
+def cycle(conn: psycopg.Connection, now: datetime, webhook_url: str | None = None) -> None  # collect, record, publish, commit
 
 # dqkit (M1.6)
 @dataclass(frozen=True, slots=True)
@@ -315,6 +352,11 @@ length_old int64 null, length_new int64 null, produced_at_ms int64`.
 
 Catalog `case.yaml` (M1.2b): `id, format: avro|protobuf, label: breaking|safe, expect_check, why`.
 `score.json` (in `contractgate catalog --out`, `docs/evidence/catalog/` for the scored run): `{"tp", "tn", "fp", "fn",
-"errors", "cases": [{"id", "label", "predicted", "exit", "checks_ran", "checks_fired"}]}`.
+"errors", "cases": [{"id", "label", "expect_check", "predicted", "exit", "checks_ran", "checks_fired"}]}`.
+`expect_check` is copied from `case.yaml` (null if absent). `predicted` is `breaking` for exit 1, `safe` for exit 0 and
+`error` for any other exit or a crashed case (then `exit` is null and both check lists are empty). `checks_ran` lists
+the report steps that ran. `checks_fired` lists the sorted check ids of the findings. Catalog exit 0 needs zero
+`fp`, `fn` and `errors`, and every `breaking` case must have its `expect_check` in `checks_fired`; the command
+refuses (exit 1) an `--out` inside the cases dir.
 `consumers.yaml` entry: `id, owner, contact, reads, fields, purpose, since`, optional `internal: true`, and
 `migrated_to: 2` once that consumer has moved (design section 7).
