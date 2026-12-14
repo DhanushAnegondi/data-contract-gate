@@ -250,8 +250,10 @@ def fake_sse(monkeypatch, conns):
                     item()
                 else:
                     yield item
+                    if item.startswith("data:"):
+                        yield ""  # a blank line ends an SSE event
 
-        yield SimpleNamespace(iter_lines=lines)
+        yield SimpleNamespace(iter_lines=lines, raise_for_status=lambda: None)
 
     monkeypatch.setattr(producer.httpx, "stream", stream)
     monkeypatch.setenv("WIKI_SSE_URL", "http://sse.invalid/v2/stream/recentchange")

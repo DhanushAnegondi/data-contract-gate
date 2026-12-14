@@ -4,6 +4,7 @@ import json
 import os
 import time
 from collections.abc import Iterable, Iterator, Sequence
+from itertools import chain
 from pathlib import Path
 
 import httpx
@@ -101,6 +102,9 @@ def _save(conn, dead: Sequence[Message], last_event_id: str | None) -> None:
             )
 
 
+END = (None, None)  # appended after a clean close: flush the batch and save state
+
+
 def sse_events(url: str, headers: dict[str, str]) -> Iterator[tuple[str | None, str]]:
     with httpx.stream("GET", url, headers=headers, timeout=SSE_TIMEOUT_S) as r:
         r.raise_for_status()
@@ -148,23 +152,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         headers = {"User-Agent": ua, "Accept": "text/event-stream"}
         if last_id:
             headers["Last-Event-ID"] = last_id
-        batch, started = [], time.monotonic()
+        batch, batch_id, started = [], None, time.monotonic()
         try:
-            for event_id, data in sse_events(url, headers):
-                delay = BACKOFF_FIRST_S
-                batch.append(data)
-                if len(batch) >= BATCH_MAX or time.monotonic() - started >= BATCH_WAIT_S:
+            for event_id, data in chain(sse_events(url, headers), [END]):
+                end = data is None
+                if not end:
+                    delay = BACKOFF_FIRST_S
+                    batch.append(data)
+                    batch_id = event_id or batch_id
+                full = len(batch) >= BATCH_MAX or time.monotonic() - started >= BATCH_WAIT_S
+                if batch and (end or full):
                     good, dead = encode_events(batch, schema_id, parsed, int(time.time() * 1000))
                     stream.publish_batch(dlq, dead)
                     stream.publish_batch(raw_stream, good)
-                    last_id, batch, started = event_id or last_id, [], time.monotonic()
+                    last_id, batch, started = batch_id or last_id, [], time.monotonic()
                     unsaved += dead
                     if len(unsaved) > UNSAVED_MAX:
                         lost = len(unsaved) - UNSAVED_MAX
                         unsaved = unsaved[lost:]
                         print(f"produce: WARN dropped {lost} unsaved dead letters, postgres down")
                     dirty = True
-                if dirty and time.monotonic() - saved >= STATE_EVERY_S:
+                if dirty and (end or time.monotonic() - saved >= STATE_EVERY_S):
                     try:
                         if conn.closed:
                             conn = psycopg.connect(

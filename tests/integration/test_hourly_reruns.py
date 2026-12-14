@@ -1,6 +1,7 @@
 import dataclasses
 
 import pytest
+from tests.fakes import offset_of
 from tests.integration.test_hourly import env, land, mart  # noqa: F401
 from tests.spark.dataset import F1, F3, F4, H1, publish
 
@@ -20,7 +21,7 @@ def test_a_lander_restart_between_two_flushes_of_one_hour_gives_the_uninterrupte
     assert lander.run(small, env.stream, env.conn, stop_after=1) == 0
     assert hourly.main(["--once"]) == 0
     assert env.conn.execute("select count(*) from ops.landing_file").fetchone()[0] == 1
-    assert lander.run(small, env.stream, env.conn, stop_after=4) == 0
+    assert lander.run(small, env.stream, env.conn, stop_after=offset_of(4)) == 0
     assert env.conn.execute("select count(*) from ops.landing_file").fetchone()[0] == 3
     assert hourly.main(["--once"]) == 0
     assert [r[:8] for r in mart(env)] == F1_ROWS
