@@ -23,7 +23,7 @@ CONTRACT_DIRS = {"rc.clean": "v1", "rc.v2.clean": "v2"}
 @dataclass(frozen=True, slots=True)
 class Context:
     stream: str
-    cache: object
+    cache: SchemaCache
     reader: wire.ParsedSchema
     root: Path
     salt: bytes

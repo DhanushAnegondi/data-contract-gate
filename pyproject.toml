@@ -30,7 +30,7 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "BLE", "DTZ", "S608"]
+select = ["E", "F", "I", "B", "UP", "A", "BLE", "DTZ", "S608"]
 
 [tool.ruff.lint.per-file-ignores]
 # psql over docker exec takes no bind parameters; the values are the tests' own literals

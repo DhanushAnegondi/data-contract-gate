@@ -8,8 +8,8 @@ T = date(2027, 3, 14)
 ONCALL = "wiki-ingest-oncall"
 
 
-def consumer(id, contact, **extra):
-    return {"id": id, "owner": "team", "contact": contact} | extra
+def consumer(name, contact, **extra):
+    return {"id": name, "owner": "team", "contact": contact} | extra
 
 
 def table():

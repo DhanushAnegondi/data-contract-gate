@@ -23,13 +23,13 @@ def sunset_notices(
     strangers = [
         Alert(
             "sunsetDate",
-            f"{contract}:{id}",
+            f"{contract}:{name}",
             "warn",
             oncall,
-            f"{id} read v1 in the last {HEARTBEAT_HOURS} h and is not in consumers.yaml",
-            f"sunset:{contract}:{id}:{today}:undeclared",
+            f"{name} read v1 in the last {HEARTBEAT_HOURS} h and is not in consumers.yaml",
+            f"sunset:{contract}:{name}:{today}:undeclared",
         )
-        for id in sorted(seen - declared)
+        for name in sorted(seen - declared)
     ]
     if days > WARN_DAYS:
         return strangers
