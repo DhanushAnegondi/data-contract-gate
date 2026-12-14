@@ -95,8 +95,9 @@ Producer: SSE from `https://stream.wikimedia.org/v2/stream/recentchange` [wm-1],
 by lookup `POST /subjects/{subject}` [A2.2], cached on disk, never registered. `publish_batch` to rc.raw when a batch
 holds 100 events or is 100 ms old, checked as each event arrives; one confirm wait per batch [rmq-6, pika-2]. The
 checkpoint is the SSE id of the last event in the last published batch, so it names only published ids. The producer
-writes it to `ops.producer_state` at most once a second. A batch that is not yet published when the stream stops is
-dropped, and the reconnect sends its events again. The reconnect sends `Last-Event-ID` [wm-2] after the 15-minute cut
+writes it to `ops.producer_state` at most once a second, and again when the stream closes. On a clean close the
+producer publishes the open batch first. After a cut or an HTTP error the open batch is dropped, and the reconnect
+sends its events again. The reconnect sends `Last-Event-ID` [wm-2] after the 15-minute cut
 [wm-3], a network error or an HTTP status that is not 2xx (the producer raises on it). Ids are timestamps, so a resume
 can resend; readers dedup on `event_id`. Before each reconnect the producer waits: 1 s first, doubled on each failure up
 to 60 s, and back to 1 s when an event arrives.
