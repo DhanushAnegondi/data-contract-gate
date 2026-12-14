@@ -16,6 +16,9 @@ class FakeStream:
     def declare(self, stream, max_age, max_bytes):
         self.logs[stream]
 
+    def exists(self, stream):
+        return stream in self.logs
+
     def publish_batch(self, stream, messages):
         self.logs[stream].extend((body, dict(headers)) for body, headers in messages)
         self.times[stream].extend([time.time()] * len(messages))
