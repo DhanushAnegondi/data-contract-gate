@@ -52,7 +52,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
         commits = conn.execute(
             "select first_offset, last_offset from ops.stream_commit"
-            " where consumer_id = 'validator' and stream = %s and last_offset >= %s and first_offset < %s",
+            " where consumer_id = 'validator' and stream = %s"
+            " and last_offset >= %s and first_offset < %s",
             (raw, a, b),
         ).fetchall()
     missing, both, gaps = check(a, b, clean, dlq, commits)

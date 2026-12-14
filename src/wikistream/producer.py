@@ -84,7 +84,8 @@ def _save(conn, dead: Sequence[Message], last_event_id: str | None) -> None:
     with conn.transaction():
         conn.cursor().executemany(
             "insert into ops.dlq_index"
-            " (dlq_key, stage, input_stream, rule_id, schema_id, failed_at) values (%s, 'producer', 'sse', 'P01', %s, now()) on conflict (dlq_key) do nothing",
+            " (dlq_key, stage, input_stream, rule_id, schema_id, failed_at)"
+            " values (%s, 'producer', 'sse', 'P01', %s, now()) on conflict (dlq_key) do nothing",
             [(h["dlq_key"], h["schema_id"]) for _, h in dead],
         )
         if last_event_id is not None:

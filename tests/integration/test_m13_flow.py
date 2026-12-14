@@ -12,7 +12,7 @@ import pytest
 import yaml
 from psycopg import sql
 
-from wikistream import halt, producer, reconcile, validator, wire
+from wikistream import halt, producer, reconcile, replay, validator, wire
 from wikistream.rmq import Stream
 
 pytestmark = pytest.mark.integration
@@ -186,3 +186,28 @@ def test_breaker_halts_then_resume_drains_10k_bad_and_1k_good_without_a_second_h
     assert scalar(env, "select count(*) from ops.dlq_index where rule_id = 'R006'") == 10_000
     assert len(read(env, env.clean)) == 1000
     assert reconcile.main(["--from", "0", "--to", "11000"]) == 0
+
+
+def test_replay_publishes_a_fixed_record_once_even_when_rc_dlq_holds_it_twice(env):
+    produce(env, slice_lines())
+    assert validate(env, 10) == 0
+    copy = read(env, env.dlq)[0]
+    env.stream.publish_batch(env.dlq, [(copy.body, copy.headers)])
+    args = ["--contract", str(env.dir), "--rule", "R006"]
+    assert replay.main(args) == 0
+    assert len(read(env, env.clean)) == 10
+    assert replay.main([*args, "--fix", "ts_ms_to_s"]) == 0
+    assert replay.main([*args, "--fix", "ts_ms_to_s"]) == 0
+    clean = read(env, env.clean)
+    assert len(clean) == 11
+    last = clean[-1]
+    assert (last.headers["replay"], last.headers["fix"], last.headers["src_offset"]) == (
+        1,
+        "ts_ms_to_s",
+        10,
+    )
+    reader = validator.context(env.dir)
+    _, record = wire.decode(last.body, reader.cache, reader.reader)
+    assert record["timestamp"] == json.loads(fixture_lines(11)[10])["timestamp"]
+    assert scalar(env, "select count(*) from ops.dlq_index where triage = 'replayed'") == 1
+    assert reconcile.main(["--from", "0", "--to", "11"]) == 0
