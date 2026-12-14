@@ -28,7 +28,7 @@ SCHEMA = {
 
 
 def fresh(prefix):
-    return f"m13-{prefix}-{uuid.uuid4().hex[:8]}"
+    return f"t-{prefix}-{uuid.uuid4().hex[:8]}"
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ def test_publish_batch_waits_for_confirms_once_per_batch_and_beats_per_message_c
 
 
 @pytest.mark.perf
-@pytest.mark.skipif(not os.environ.get("RUN_PERF"), reason="perf: RUN_PERF=1, M3.1")
+@pytest.mark.skipif(not os.environ.get("RUN_PERF"), reason="perf: set RUN_PERF=1")
 def test_publish_batch_of_100_p99_under_20_ms():
     assert publish_rates()[2] < 20
 

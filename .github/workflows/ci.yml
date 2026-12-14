@@ -54,9 +54,9 @@ jobs:
       - run: cp .env.example .env
       - run: docker compose up -d --wait postgres rabbitmq registry
       - run: bash docker/migrate.sh
-      # test_m14_daily.py runs the Spark 4.3 container (about 1 GB image, JVM): on demand only.
+      # test_daily.py runs the Spark 4.3 container (about 1 GB image, JVM): on demand only.
       # perf tests skip themselves without RUN_PERF=1. No integration test calls Wikimedia.
-      - run: uv run pytest tests/integration -m integration --ignore=tests/integration/test_m14_daily.py -q
+      - run: uv run pytest tests/integration -m integration --ignore=tests/integration/test_daily.py -q
       - if: failure()
         run: docker compose logs --tail=80 postgres rabbitmq registry
 

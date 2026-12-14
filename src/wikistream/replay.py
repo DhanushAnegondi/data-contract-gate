@@ -53,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.discard and not args.note:
         parser.error("--discard needs --note")
     if args.rule[0] not in "RD" and not args.discard:
-        print(f"replay: {args.rule} replays through the producer or translator, not built in M1.3")
+        print(f"replay: {args.rule} is not supported by this replay command")
         return 3
     try:
         return _run(args)

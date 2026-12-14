@@ -1,7 +1,7 @@
 import dataclasses
 
 import pytest
-from tests.integration.test_m14_hourly import env, land, mart  # noqa: F401
+from tests.integration.test_hourly import env, land, mart  # noqa: F401
 from tests.spark.dataset import F1, F3, F4, H1, publish
 
 from wikistream import hourly, lander

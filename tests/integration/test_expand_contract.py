@@ -55,9 +55,9 @@ def env(tmp_path, monkeypatch):
         c.execute("alter table ops.stream_commit drop constraint n_in_matches_range")
     base = tmp_path / "contracts/wiki.recentchange"
     shutil.copytree(ROOT / "contracts/wiki.recentchange", base)
-    names = [f"m18-{tag}.clean", f"m18-{tag}.v2.clean", f"m18-{tag}.dlq"]
-    retarget(base / "v1/contract.yaml", f"m18-{tag}.v1", ["m18.raw", names[0], names[2]])
-    retarget(base / "v2/contract.yaml", f"m18-{tag}.v2", ["m18.raw", names[1], names[2]])
+    names = [f"t-{tag}.clean", f"t-{tag}.v2.clean", f"t-{tag}.dlq"]
+    retarget(base / "v1/contract.yaml", f"t-{tag}.v1", ["t.raw", names[0], names[2]])
+    retarget(base / "v2/contract.yaml", f"t-{tag}.v2", ["t.raw", names[1], names[2]])
     for k, v in {
         "PG_DSN": dsn,
         "RABBITMQ_URL": AMQP,
@@ -71,8 +71,8 @@ def env(tmp_path, monkeypatch):
         stream.declare(name, "1D", 100_000_000)
     v1 = json.loads((base / "v1/schema.avsc").read_text())
     v2 = json.loads((base / "v2/schema.avsc").read_text())
-    register(f"m18-{tag}.v1", v1)
-    register(f"m18-{tag}.v2", v2)
+    register(f"t-{tag}.v1", v1)
+    register(f"t-{tag}.v2", v2)
     yield SimpleNamespace(
         dsn=dsn,
         base=base,
@@ -80,12 +80,12 @@ def env(tmp_path, monkeypatch):
         out=names[1],
         dlq=names[2],
         stream=stream,
-        v1_id=register(f"m18-{tag}.v1", v1),
+        v1_id=register(f"t-{tag}.v1", v1),
         v1=wire.parse(v1),
         ctx=translate.context(base / "v1", base / "v2"),
     )
     stream.close()
-    drop_subjects(REGISTRY, [f"m18-{tag}.v1", f"m18-{tag}.v2"])
+    drop_subjects(REGISTRY, [f"t-{tag}.v1", f"t-{tag}.v2"])
     ch = pika.BlockingConnection(pika.URLParameters(AMQP)).channel()
     for name in names:
         ch.queue_delete(name)
@@ -110,7 +110,7 @@ def put_clean(env, records, first_root=0):
                     "produced_at_ms": P,
                     "contract": "wiki-recentchange",
                     "major": 1,
-                    "src_stream": "m18.raw",
+                    "src_stream": "t.raw",
                     "src_offset": first_root + i,
                     "replay": 0,
                 },
