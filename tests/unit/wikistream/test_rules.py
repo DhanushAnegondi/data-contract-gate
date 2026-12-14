@@ -84,3 +84,14 @@ def test_evaluate_handles_a_column_null_in_every_row():
 
 def test_evaluate_of_no_rows_is_empty():
     assert rules.evaluate([], [], rules.load_rules(CONTRACT)) == []
+
+
+def test_v2_produced_rules_read_event_ts_in_milliseconds_and_v1_stays_in_seconds():
+    v2 = rules.load_rules(
+        yaml.safe_load((ROOT / "contracts/wiki.recentchange/v2/contract.yaml").read_text())
+    )
+    assert {r.id: r.unit for r in v2 if r.id in ("R007", "R008")} == {"R007": "ms", "R008": "ms"}
+    assert {r.unit for r in rules.load_rules(CONTRACT) if r.id in ("R007", "R008")} == {"s"}
+    stamps = [P - 1000, P + 300_000, P + 301_000, P - 86_400_000, P - 86_401_000]
+    found = rules.evaluate([row(event_ts=t) for t in stamps], [P] * 5, v2)
+    assert found == [None, None, "R007", None, "R008"]

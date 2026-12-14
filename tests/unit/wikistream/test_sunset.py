@@ -36,6 +36,12 @@ def table():
             [("page", ONCALL)] * 2 + [("page", "wiki-analytics-oncall")],
         ),
         (date(2027, 3, 14), {"translator-v2"}, []),
+        (date(2027, 1, 1), {"dash2"}, [("warn", ONCALL)]),
+        (
+            date(2027, 3, 14),
+            {"dash2", "spark-daily"},
+            [("warn", ONCALL)] + [("page", ONCALL), ("page", "wiki-analytics-oncall")],
+        ),
     ],
 )
 def test_sunset_notices_by_distance_to_the_date(today, seen, expected):

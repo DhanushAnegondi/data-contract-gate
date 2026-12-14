@@ -24,11 +24,18 @@ class Rule:
     field: str
     check: Check
     value: object
+    unit: str = "s"
 
 
 def load_rules(contract: dict) -> list[Rule]:
     found = [
-        Rule(q["id"], prop["name"], q["implementation"]["check"], q["implementation"]["value"])
+        Rule(
+            q["id"],
+            prop["name"],
+            q["implementation"]["check"],
+            q["implementation"]["value"],
+            _unit(prop),
+        )
         for table in contract["schema"]
         for prop in table["properties"]
         for q in prop.get("quality", [])
@@ -37,8 +44,14 @@ def load_rules(contract: dict) -> list[Rule]:
     return sorted(found, key=lambda r: r.id)
 
 
+def _unit(prop: dict) -> str:
+    units = {c["property"]: c["value"] for c in prop.get("customProperties", [])}
+    return "ms" if units.get("unit") == "ms" else "s"
+
+
 def _passes(col: pa.ChunkedArray, produced_ms: pa.Array, rule: Rule) -> pa.Array:
     v = rule.value
+    per_unit = 1000.0 if rule.unit == "s" else 1.0
     match rule.check:
         case "not_null":
             ok = pc.is_valid(col)
@@ -55,11 +68,12 @@ def _passes(col: pa.ChunkedArray, produced_ms: pa.Array, rule: Rule) -> pa.Array
             ok = pc.and_(pc.greater_equal(col, v[0]), pc.less_equal(col, v[1]))
         case "not_after_produced":
             ok = pc.less_equal(
-                pc.cast(col, pa.float64()), pc.divide(pc.add(produced_ms, v * 1000.0), 1000.0)
+                pc.cast(col, pa.float64()), pc.divide(pc.add(produced_ms, v * 1000.0), per_unit)
             )
         case "not_before_produced":
             ok = pc.greater_equal(
-                pc.cast(col, pa.float64()), pc.divide(pc.subtract(produced_ms, v * 1000.0), 1000.0)
+                pc.cast(col, pa.float64()),
+                pc.divide(pc.subtract(produced_ms, v * 1000.0), per_unit),
             )
     return pc.fill_null(ok, rule.check not in NULL_FAILS)
 

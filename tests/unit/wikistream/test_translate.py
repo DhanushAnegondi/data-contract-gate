@@ -167,3 +167,14 @@ def test_registry_outage_raises_instead_of_dead_lettering():
     cache.down = True
     with pytest.raises(RegistryUnavailable):
         translate_batch(deliveries(fixture_records()), cache, V1_READER, 9, V2_READER, V2_RULES)
+
+
+def test_future_and_too_late_events_fail_the_v2_produced_rules():
+    base = fixture_records()[0]
+    produced = 1_797_211_960
+    future = base | {"timestamp": produced + 301}
+    late = base | {"timestamp": produced - 86_401}
+    result = translate(deliveries([base, future, late], [40, 41, 42]))
+    assert [d.offset for d, _ in result.clean] == [40]
+    assert [(x.delivery.offset, x.rule_id) for x in result.dead] == [(41, "T01"), (42, "T01")]
+    assert [x.error.split()[0] for x in result.dead] == ["R007", "R008"]
