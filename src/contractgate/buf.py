@@ -66,3 +66,29 @@ def buf_breaking(repo: Path, revisions: list[DirRevision], head_dir: Path) -> li
                 )
             )
     return out
+
+
+def buf_build(head_root: Path, contract_dir: Path) -> list[Finding]:
+    done = subprocess.run(
+        [*BUF, "build", ".", "--error-format", "json"],
+        cwd=head_root / contract_dir,
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode not in (0, BUF_FOUND_BREAKING):
+        raise GateInfraError(f"buf build {contract_dir}: {done.stderr.strip()[:300]}")
+    return [
+        Finding(
+            "L05",
+            str(contract_dir),
+            None,
+            None,
+            None,
+            "lint",
+            None,
+            None,
+            f"{contract_dir}/{a['path']}:{a['start_line']}: {a['message']}",
+        )
+        # build prints its annotations on stderr, mixed with npx's own warnings
+        for a in (json.loads(x) for x in done.stderr.splitlines() if x.startswith("{"))
+    ]

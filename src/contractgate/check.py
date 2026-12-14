@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
-from contractgate.buf import buf_breaking
+from contractgate.buf import buf_breaking, buf_build
 from contractgate.git import blob, git, require_full_clone
 from contractgate.history import subject_history
 from contractgate.lint import ODCS_SCHEMA, consumers_file, custom, lint, schema_format
@@ -160,7 +160,13 @@ def _lint_all(
         findings += lint(head_root / contract_dir, odcs, base_contract)
         if base_contract is not None and contract_dir in changed:
             findings += _consumer_drop(repo, base, head_root, contract_dir)
-    return findings or _shared_subjects(head_root, dirs)
+    if findings:
+        return findings
+    findings = _shared_subjects(head_root, dirs)
+    for contract_dir in sorted(changed & set(dirs)):
+        if schema_format(_load(head_root / contract_dir / "contract.yaml")) == "protobuf":
+            findings += buf_build(head_root, contract_dir)
+    return findings
 
 
 def _shared_subjects(head_root: Path, dirs: list[Path]) -> list[Finding]:

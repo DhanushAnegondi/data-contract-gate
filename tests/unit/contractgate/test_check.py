@@ -298,3 +298,14 @@ def test_removed_field_read_through_a_named_consumers_file_is_s06(repo, tmp_path
     assert code == 1
     assert checks(out) == {"S06"}
     assert [r["id"] for r in read(out)["affected"]] == ["reader"]
+
+
+def test_duplicate_proto_field_number_is_lint(repo, tmp_path):
+    (repo / "README").write_text("x")
+    git(repo, "add", "README")
+    git(repo, "commit", "-qm", "init")
+    base = git(repo, "rev-parse", "HEAD")
+    files = proto_files("  string a = 1;\n  int32 b = 1;\n", PROPS_AB, ["a"])
+    code, out = run(repo, base, pr(repo, "contracts/p/v1", files), tmp_path)
+    assert code == 2
+    assert checks(out) == {"L05"}
