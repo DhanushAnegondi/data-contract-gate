@@ -1,6 +1,6 @@
 # DE-08 interfaces
 
-Status: proposed, amended after review (runs 2026-12-14-M0.3, M0.3b). Design: `docs/design.md`. A change to a
+Status: proposed, amended after review. Design: `docs/design.md`. A change to a
 signature here is a change request to the lead, because two units code against it. Citations as in design.md;
 "unverified" = no card or probe yet.
 
@@ -10,29 +10,29 @@ Every CLI target, in every package, is `def main(argv: Sequence[str] | None = No
 `<verb>_main`): it parses `argv`, returns the exit code and never calls `sys.exit`. Each `__main__.py` does
 `sys.exit(target(sys.argv[2:]))`. Tests and the catalog scorer call targets in process with an argv list.
 
-`python -m wikistream <cmd>` dispatches through a static table in `src/wikistream/__main__.py` (M1.1), each entry a
+`python -m wikistream <cmd>` dispatches through a static table in `src/wikistream/__main__.py`, each entry a
 `"module:function"` string imported lazily, so a unit owns only its module:
 
-| cmd | target | owner |
-|---|---|---|
-| produce | `wikistream.producer:main` | M1.3 |
-| validate | `wikistream.validator:main` | M1.3 |
-| replay | `wikistream.replay:main` | M1.3 |
-| resume | `wikistream.halt:resume_main` | M1.3 |
-| reconcile | `wikistream.reconcile:main` | M1.3 |
-| land | `wikistream.lander:main` | M1.4 |
-| hourly | `wikistream.hourly:main` | M1.4 |
-| daily-inputs | `wikistream.daily_load:inputs_main` | M1.4 |
-| load-daily | `wikistream.daily_load:load_main` | M1.4 |
-| monitor | `wikistream.monitor:main` | M1.5 |
-| translate | `wikistream.translate:main` | M1.8 |
-| consumer-seen | `wikistream.sunset:seen_main` | M1.8 |
-| sunset-check | `wikistream.sunset:check_main` | M1.8 |
-| retire | `wikistream.sunset:retire_main` | M1.8 |
+| cmd | target |
+|---|---|
+| produce | `wikistream.producer:main` |
+| validate | `wikistream.validator:main` |
+| replay | `wikistream.replay:main` |
+| resume | `wikistream.halt:resume_main` |
+| reconcile | `wikistream.reconcile:main` |
+| land | `wikistream.lander:main` |
+| hourly | `wikistream.hourly:main` |
+| daily-inputs | `wikistream.daily_load:inputs_main` |
+| load-daily | `wikistream.daily_load:load_main` |
+| monitor | `wikistream.monitor:main` |
+| translate | `wikistream.translate:main` |
+| consumer-seen | `wikistream.sunset:seen_main` |
+| sunset-check | `wikistream.sunset:check_main` |
+| retire | `wikistream.sunset:retire_main` |
 
-`python -m contractgate <cmd>` (table in `src/contractgate/__main__.py`, M1.2): `lint`, `check`, `register`,
-`catalog` (M1.2), `explain` -> `contractgate.explain:main` (M1.7). `python -m dqkit run` (M1.6).
-Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>` (M1.4), image `apache/spark:4.3.0` [sp-1].
+`python -m contractgate <cmd>` (table in `src/contractgate/__main__.py`): `lint`, `check`, `register`,
+`catalog`, `explain` -> `contractgate.explain:main`. `python -m dqkit run`.
+Spark: `spark-submit spark/daily.py --day D --files <list> --out <dir>`, image `apache/spark:4.3.0` [sp-1].
 
 ## 2. CLI arguments and exit codes
 
@@ -121,7 +121,7 @@ All header values are AMQP table values set in `BasicProperties.headers` [pika-3
 ## 5. Signatures and behaviour at module seams
 
 ```python
-# wikistream.schemas (M1.3): shared class, real state (memory dict + disk dir)
+# wikistream.schemas: shared class, real state (memory dict + disk dir)
 class RegistryUnavailable(RuntimeError): ...
 class UnknownSchemaId(LookupError): ...
 class SchemaCache:
@@ -129,7 +129,7 @@ class SchemaCache:
     def by_id(self, schema_id: int) -> ParsedSchema
     def id_for(self, schema: dict) -> int
 
-# wikistream.wire (M1.3); ParsedSchema is the dict fastavro.parse_schema returns [A6.1]
+# wikistream.wire; ParsedSchema is the dict fastavro.parse_schema returns [A6.1]
 ParsedSchema = dict
 class WireError(ValueError): ...
 class DecodeError(ValueError): ...
@@ -137,7 +137,7 @@ def encode(schema_id: int, schema: ParsedSchema, record: dict) -> bytes
 def split(payload: bytes) -> tuple[int, bytes]
 def decode(payload: bytes, cache: SchemaCache, reader: ParsedSchema) -> tuple[int, dict]
 
-# wikistream.rmq (M1.3): the one stream client, shared class
+# wikistream.rmq: the one stream client, shared class
 class BrokerUnavailable(RuntimeError): ...
 class PublishNotConfirmed(RuntimeError): ...
 @dataclass(frozen=True, slots=True)
@@ -170,30 +170,30 @@ default) or `ms`. `value` is in seconds in both cases.
 Errors: `WireError` (D01: magic byte, short payload), `UnknownSchemaId` (D02), `DecodeError` (D03: any fastavro error,
 chained), `RegistryUnavailable` (transient, never dead-lettered). A `timestamp-millis` value (v2 `event_ts`) is an
 `int` of milliseconds in every Python record, decoded or encoded, never a `datetime`; fastavro's default conversion is
-undone inside `decode` (option or conversion unverified, M1.3 test).
+undone inside `decode` (option or conversion unverified, covered by the broker tests).
 
-`Stream` behaviour, pinned by M1.3's tests against the broker and copied by `tests/fakes.py` (same errors, ordering):
+`Stream` behaviour, pinned by the tests against the broker and copied by `tests/fakes.py` (same errors, ordering):
 - `consume`: yields deliveries from `offset` in offset order; yields `None` (an idle tick) after `idle_s` seconds with
   no delivery, so callers flush on time; stops when the caller leaves the loop or calls `close()`, which cancels the
   consumer. Never yields a delivery below `offset`.
 - `read_range`: deliveries with `start <= offset < end` in order, then returns; `end` is clamped to `tail_offset()` at
   call time, so it returns at the tail and never waits for new records. A `start` below the first retained offset
-  begins at the first retained one (unverified, M1.3 test). Acks internally on its own channel.
+  begins at the first retained one (unverified, covered by the broker tests). Acks internally on its own channel.
 - `offset_at`: the offset of the first message at or after `ts_s` (epoch seconds, cut to whole seconds); the tail
   offset when no message is that new or the stream gives none within `FIRST_DELIVERY_S` = 2.0 s (measured 4.1 s in total on an empty stream, since the
   tail offset is then read too).
 - `tail_offset`: the offset the next published message will get (exclusive end now). Mechanism unverified [rmq-8];
-  M1.3 proves it against the broker. Waits `FIRST_DELIVERY_S` = 2.0 s for the first delivery (an empty stream costs
+  The broker tests prove it. Waits `FIRST_DELIVERY_S` = 2.0 s for the first delivery (an empty stream costs
   2.0 s), then drains the last chunk until `CHUNK_DRAIN_S` = 2.0 s after that first delivery or 0.2 s of quiet.
 - `publish_batch`: publishes every message in order, then waits once for all confirms [rmq-6]; returns only when all
   are confirmed. It waits until every message is acked, nacked or returned, so a reused `Stream` is clean. Any nack, return or timeout raises `PublishNotConfirmed`, a lost connection `BrokerUnavailable`; the caller
   then treats the whole batch as unpublished and retries it (readers dedup on `event_id`). pika's BlockingConnection
-  waits per message in confirm mode; M1.3 picks the mechanism and proves the p99 < 20 ms SLO with a measured test.
+  waits per message in confirm mode; the mechanism is proven against the p99 < 20 ms SLO by a measured test.
 - `ack(tag)`: acks every delivery up to `tag` on the consuming channel (multiple); credit only, stores no position.
 - Any call may raise `BrokerUnavailable`: transient; stop, back off, never dead-letter.
 
 ```python
-# wikistream.rules (M1.3): pure
+# wikistream.rules: pure
 @dataclass(frozen=True, slots=True)
 class Rule:
     id: str
@@ -205,7 +205,7 @@ class Rule:
 def load_rules(contract: dict) -> list[Rule]  # unit: "ms" if the property has customProperties unit = ms, else "s"
 def evaluate(rows: list[dict], produced_at_ms: list[int], rules: Sequence[Rule]) -> list[str | None]
 
-# wikistream.validator (M1.3): pure core, Breaker, shell in main()
+# wikistream.validator: pure core, Breaker, shell in main()
 @dataclass(frozen=True, slots=True)
 class DeadLetter:
     delivery: Delivery
@@ -227,13 +227,13 @@ class Breaker:
 # D04 header `produced_at_ms` missing or not an int (a bool is not an int); the record is dead-lettered
 # with the decoded schema id and never reaches the contract rules.
 
-# wikistream.landing (M1.4): pure
+# wikistream.landing: pure
 def to_landing_row(record: dict, major: int, src_offset: int, produced_at_ms: int, salt: bytes) -> dict
 
-# wikistream.hourly (M1.4): pure core beside its shell
+# wikistream.hourly: pure core beside its shell
 def hourly_rows(table: pa.Table) -> list[dict]
 
-# obskit (M1.5): pure checks plus three writers; imports only psycopg and the stdlib
+# obskit: pure checks plus three writers; imports only psycopg and the stdlib
 @dataclass(frozen=True, slots=True)
 class Result:
     check_id: str
@@ -264,7 +264,7 @@ def resolve(conn, dedup_key: str) -> bool  # closes the open alert with this key
 # wikistream.monitor (not in obskit): one pass of the monitor
 def cycle(conn: psycopg.Connection, now: datetime, webhook_url: str | None = None) -> None  # collect, record, publish, commit
 
-# dqkit (M1.6)
+# dqkit
 @dataclass(frozen=True, slots=True)
 class Check:
     id: str
@@ -274,7 +274,7 @@ class Check:
 def discover(checks_dir: Path) -> list[Check]
 def run(conn, checks: Sequence[Check], run_id: UUID) -> list[tuple[Check, int]]
 
-# contractgate (M1.2): checks are functions; no check class hierarchy
+# contractgate: checks are functions; no check class hierarchy
 class GateInfraError(RuntimeError): ...
 @dataclass(frozen=True, slots=True)
 class PriorVersion:
@@ -338,7 +338,7 @@ Landing Parquet (one schema for v1 and v2 input): `src_offset int64, event_id st
 namespace int32, editor_key fixed_size_binary(16) null, bot bool, minor bool null, event_ts_ms int64,
 length_old int64 null, length_new int64 null, produced_at_ms int64`.
 
-`gate-report.json` (written by `contractgate check` into `--out`, M1.2; read by `explain` and the workflow):
+`gate-report.json` (written by `contractgate check` into `--out`; read by `explain` and the workflow):
 ```json
 {
   "outcome": "pass | breaking | lint | infra",
@@ -365,9 +365,9 @@ Lint codes only `check` raises (they compare the whole tree or base with head):
 | L15 | A registrySubject declared at base is declared by no contract at head, and the base contract is not retired (its `sunsetDate` has not passed, or a consumer without `internal: true` lacks `migrated_to`). |
 
 Sidecar:
-`explain.md` (M1.7) beside it; the workflow (M2.2) posts `gate-comment.md` and `explain.md` in one PR comment.
+`explain.md` beside it; the workflow posts `gate-comment.md` and `explain.md` in one PR comment.
 
-Catalog `case.yaml` (M1.2b): `id, format: avro|protobuf, label: breaking|safe, expect_check, why`.
+Catalog `case.yaml`: `id, format: avro|protobuf, label: breaking|safe, expect_check, why`.
 `score.json` (in `contractgate catalog --out`, `docs/evidence/catalog/` for the scored run): `{"tp", "tn", "fp", "fn",
 "errors", "cases": [{"id", "label", "expect_check", "predicted", "exit", "checks_ran", "checks_fired"}]}`.
 `expect_check` is copied from `case.yaml` (null if absent). `predicted` is `breaking` for exit 1, `safe` for exit 0 and
