@@ -410,3 +410,14 @@ def test_unparsable_old_contract_is_skipped_with_an_info_note(repo, tmp_path, br
     assert notes == [("INFO", "info")]
     message = read(out)["findings"][0]["message"]
     assert bad in message and "contracts/x/v1/contract.yaml" in message
+
+
+def test_declared_subject_without_a_readable_base_schema_is_a_bootstrap(repo, tmp_path):
+    files = mini_files("m12-noschema", [A_INT])
+    base = commit_dir(
+        repo, "contracts/m/v1", {k: v for k, v in files.items() if k != "schema.avsc"}
+    )
+    code, out = run(repo, base, pr(repo, "contracts/m/v1", files), tmp_path)
+    assert (code, read(out)["findings"]) == (0, [])
+    ran = {s["step"] for s in read(out)["steps"] if s["ran"]}
+    assert not {"REG", "RES"} & ran
