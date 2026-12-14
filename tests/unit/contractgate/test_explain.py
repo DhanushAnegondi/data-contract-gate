@@ -65,12 +65,7 @@ class FakeClient:
         self.calls.append(kw)
         if self._error:
             raise self._error
-        usage = SimpleNamespace(
-            input_tokens=1000,
-            output_tokens=200,
-            cache_read_input_tokens=0,
-            cache_creation_input_tokens=0,
-        )
+        usage = SimpleNamespace(input_tokens=1000, output_tokens=200)
         block = SimpleNamespace(type="text", text=self._text)
         return SimpleNamespace(content=[block], stop_reason="end_turn", usage=usage)
 
@@ -98,8 +93,9 @@ def test_invented_consumer_rejected(tmp_path):
 
 
 def test_schema_invalid_and_non_json_fall_back(tmp_path):
-    for text in ('{"summary": "x"}', "not json", json.dumps({**GOOD, "risk": "catastrophic"})):
-        assert run(FakeClient(text), tmp_path / text[:3])["status"] == "template"
+    bad = ('{"summary": "x"}', "not json", json.dumps({**GOOD, "risk": "catastrophic"}))
+    for i, text in enumerate(bad):
+        assert run(FakeClient(text), tmp_path / str(i))["status"] == "template"
 
 
 def test_api_error_falls_back(tmp_path):
@@ -119,7 +115,8 @@ def test_cache_hit_makes_no_call(tmp_path):
 
 def test_cache_key_changes_with_report_model_prompt_version(tmp_path, monkeypatch):
     base = explain.cache_key(REPORT)
-    other = {**REPORT, "head_sha": "c" * 40}
+    other = json.loads(json.dumps(REPORT))
+    other["findings"][0]["field"] = "user"
     assert explain.cache_key(other) != base
     monkeypatch.setattr(explain, "MODEL", "claude-haiku-5-5")
     assert explain.cache_key(REPORT) != base
@@ -205,3 +202,128 @@ def test_corrupt_cache_entry_is_ignored(tmp_path):
     cache.mkdir()
     (cache / f"{explain.cache_key(REPORT)}.json").write_text("{not json")
     assert explain.explain(REPORT, FakeClient(json.dumps(GOOD)), cache)["status"] == "model"
+
+
+def with_note(**changes):
+    return json.dumps({**GOOD, **changes})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        with_note(who_breaks=[]),
+        with_note(who_breaks=GOOD["who_breaks"][:1]),
+        with_note(who_breaks=[*GOOD["who_breaks"], GOOD["who_breaks"][0]]),
+        with_note(summary="  "),
+        with_note(who_breaks=[{"consumer": "lander", "why": ""}, GOOD["who_breaks"][1]]),
+        with_note(migration_steps=[]),
+        with_note(migration_steps=[" "]),
+        with_note(risk="low"),
+    ],
+    ids=[
+        "empty",
+        "omitted",
+        "duplicate",
+        "blank-summary",
+        "blank-why",
+        "no-steps",
+        "blank-step",
+        "low-on-breaking",
+    ],
+)
+def test_incomplete_note_rejected(tmp_path, text):
+    result = run(FakeClient(text), tmp_path)
+    assert result["status"] == "template"
+    assert {w["consumer"] for w in result["note"]["who_breaks"]} == {"lander", "spark-daily"}
+
+
+def test_low_risk_allowed_when_not_breaking(tmp_path):
+    lint = {**REPORT, "outcome": "lint", "exit": 2}
+    lint["findings"] = [{**REPORT["findings"][0], "class": "lint"}]
+    assert run(FakeClient(with_note(risk="low")), tmp_path, lint)["status"] == "model"
+
+
+def test_cache_key_ignores_timing_and_shas():
+    noisy = json.loads(json.dumps(REPORT))
+    noisy["started_at"], noisy["duration_ms"] = "2030-01-01T00:00:00Z", 99999
+    noisy["steps"][0]["duration_ms"] = 77
+    noisy["head_sha"] = "c" * 40
+    assert explain.cache_key(noisy) == explain.cache_key(REPORT)
+
+
+def test_prompt_sends_only_outcome_findings_affected_without_contact(tmp_path):
+    client = FakeClient(with_note())
+    run(client, tmp_path)
+    user = client.calls[0]["messages"][0]["content"]
+    body = json.loads(user.removeprefix("<report>\n").removesuffix("\n</report>"))
+    assert set(body) == {"outcome", "findings", "affected"}
+    assert all("contact" not in a for a in body["affected"])
+    assert "wiki-ingest-oncall" not in user and "started_at" not in user
+
+
+def test_oversized_report_uses_template_without_call(tmp_path):
+    big = json.loads(json.dumps(REPORT))
+    big["findings"][0]["message"] = "x" * 40_000
+    client = FakeClient(error=AssertionError("must not call"))
+    result = run(client, tmp_path, big)
+    assert client.calls == [] and result["status"] == "template"
+
+
+def test_reason_is_exception_type_only(tmp_path):
+    result = run(FakeClient(error=RuntimeError("proxy said secret-token")), tmp_path)
+    assert result["reason"] == "RuntimeError"
+
+
+def test_bad_cached_usage_is_ignored(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    entry = {"note": GOOD, "usage": "bad"}
+    (cache / f"{explain.cache_key(REPORT)}.json").write_text(json.dumps(entry))
+    assert explain.explain(REPORT, FakeClient(with_note()), cache)["status"] == "model"
+
+
+def test_client_has_30s_timeout_and_no_sdk_retries(monkeypatch):
+    seen = {}
+    monkeypatch.setattr("anthropic.Anthropic", lambda **kw: seen.update(kw))
+    explain.make_client()
+    assert seen == {"timeout": 30.0, "max_retries": 0}
+
+
+def cli(tmp_path, monkeypatch, client, report=None, out=None, cache=None):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setattr(explain, "make_client", lambda: client)
+    report = report or write_report(tmp_path)
+    out = out or tmp_path / "explain.md"
+    cache = cache or tmp_path / "c"
+    return explain.main(["--report", str(report), "--out", str(out), "--cache-dir", str(cache)])
+
+
+def test_main_io_failures_exit_0_with_one_stderr_line(tmp_path, monkeypatch, capsys):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{")
+    cases = {
+        "missing report": {"report": tmp_path / "nope.json"},
+        "bad report json": {"report": bad_json},
+        "cache write": {"cache": blocker / "sub"},
+        "out write": {"out": blocker / "explain.md"},
+    }
+    for name, kwargs in cases.items():
+        assert cli(tmp_path, monkeypatch, FakeClient(with_note()), **kwargs) == 0, name
+        err = capsys.readouterr().err.strip().splitlines()
+        if name != "cache write":
+            assert len(err) == 1 and "explain" in err[0], name
+
+
+def test_main_cache_write_failure_still_writes_note(tmp_path, monkeypatch):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    assert cli(tmp_path, monkeypatch, FakeClient(with_note()), cache=blocker / "sub") == 0
+    assert (tmp_path / "explain.md").read_text().startswith(explain.MARKER)
+
+
+def test_json_out_path_is_not_clobbered_by_sidecar(tmp_path, monkeypatch):
+    out = tmp_path / "note.json"
+    assert cli(tmp_path, monkeypatch, FakeClient(with_note()), out=out) == 0
+    assert out.read_text().startswith(explain.MARKER)
