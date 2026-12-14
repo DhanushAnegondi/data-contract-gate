@@ -46,6 +46,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     a, b = args.a, args.b
     raw, clean_stream, _ = load_contract(v1_dir())[1]["streams"]
     with psycopg.connect(os.environ["PG_DSN"]) as conn:
+        conn.isolation_level, conn.read_only = psycopg.IsolationLevel.REPEATABLE_READ, True
         dlq = {
             r[0]
             for r in conn.execute(
