@@ -32,8 +32,10 @@ def main(argv: list[str]) -> int:
             raise
         print(f"wikistream {cmd}: not built ({module})", file=sys.stderr)
         return 2
-    sys.argv = [f"wikistream {cmd}", *rest]
-    return target() or 0
+    code = target(rest)
+    if not isinstance(code, int):
+        raise TypeError(f"{TABLE[cmd]} returned {code!r}; every main(argv) returns an int")
+    return code
 
 
 if __name__ == "__main__":

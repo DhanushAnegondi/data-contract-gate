@@ -43,22 +43,23 @@ def test_missing_dependency_inside_a_built_module_is_not_reported_as_not_built(
         cli.main(["produce"])
 
 
-def test_dispatch_passes_remaining_args_through_argv_and_returns_the_exit_code(monkeypatch):
+def test_dispatch_passes_remaining_args_to_main_argv_and_returns_its_exit_code(monkeypatch):
     seen = []
     mod = types.ModuleType("fake_cmd")
-    mod.main = lambda: seen.append(list(sys.argv)) or 7
+    mod.main = lambda argv: seen.append(argv) or 7
     monkeypatch.setitem(sys.modules, "fake_cmd", mod)
     monkeypatch.setitem(cli.TABLE, "validate", "fake_cmd:main")
     assert cli.main(["validate", "--contract", "contracts/x"]) == 7
-    assert seen == [["wikistream validate", "--contract", "contracts/x"]]
+    assert seen == [["--contract", "contracts/x"]]
 
 
-def test_a_target_returning_none_exits_0(monkeypatch):
+def test_a_target_returning_none_is_a_bug_not_success(monkeypatch):
     mod = types.ModuleType("fake_cmd")
-    mod.main = lambda: None
+    mod.main = lambda argv: None
     monkeypatch.setitem(sys.modules, "fake_cmd", mod)
     monkeypatch.setitem(cli.TABLE, "validate", "fake_cmd:main")
-    assert cli.main(["validate"]) == 0
+    with pytest.raises(TypeError):
+        cli.main(["validate"])
 
 
 @pytest.mark.parametrize("argv", [[], ["no-such-command"]])
