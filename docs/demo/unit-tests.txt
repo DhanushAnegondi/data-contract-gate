@@ -1,3 +1,5 @@
 $ uv run pytest tests/unit -q
-date: 2026-12-14, revision bfee720, local, Python 3.12
-336 passed in 25.52s
+# commit d115423, 2026-12-14T16:10:59Z, Postgres and Apicurio from docker compose
+........................................................................ [ 85%]
+...............................................                          [100%]
+335 passed in 22.23s

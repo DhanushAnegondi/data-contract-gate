@@ -1,0 +1,34 @@
+# The pyarrow hourly aggregation reproduces the mart built by the earlier per-row code.
+# at 2026-12-14T16:10:49Z, commit d115423, live stack
+$ psql -Atc "select wiki, hour, events, edits, new_pages, bot_events, distinct_editors, bytes_delta, final, revision from mart.wiki_hourly where hour between 03:00 and 14:00 UTC order by hour, wiki" > before.txt
+rows: 2612, final hours: 12
+$ docker compose --profile app run --rm --no-deps -T hourly python -m wikistream hourly --rebuild --from-hour 2026-12-14T03:00:00+00:00 --to-hour 2026-12-14T14:00:00+00:00
+hourly: rebuilt 12 hours
+rebuild_exit=0
+$ (same query) > after.txt; diff before.txt after.txt && echo IDENTICAL
+IDENTICAL
+# revision is in the compared columns: a changed final row would have bumped it.
+
+# Peak memory of hourly_rows on the live 14:00 hour (61 Parquet files, 154,751 rows), 3 runs each.
+# "old" is hourly.py at d9b07d3 (one Python dict per row); "new" is the pyarrow version.
+# 10x = the same table repeated 10 times (1,547,510 input rows). Old code at 10x was not run.
+$ /usr/bin/time -v uv run --no-sync python rss.py {old|new} {1|10}
+old files 61 input rows 154751 wikis 254 events 154751
+old 1 max_rss_kib 352512
+old files 61 input rows 154751 wikis 254 events 154751
+old 1 max_rss_kib 354672
+old files 61 input rows 154751 wikis 254 events 154751
+old 1 max_rss_kib 354672
+new files 61 input rows 154751 wikis 254 events 154751
+new 1 max_rss_kib 304020
+new files 61 input rows 154751 wikis 254 events 154751
+new 1 max_rss_kib 299940
+new files 61 input rows 154751 wikis 254 events 154751
+new 1 max_rss_kib 291604
+new files 61 input rows 1547510 wikis 254 events 154751
+new 10 max_rss_kib 417316
+new files 61 input rows 1547510 wikis 254 events 154751
+new 10 max_rss_kib 431440
+new files 61 input rows 1547510 wikis 254 events 154751
+new 10 max_rss_kib 417092
+# medians: old 1x 346 MiB, new 1x 293 MiB, new 10x 408 MiB. Live hourly container after restart: 114.6 MiB.

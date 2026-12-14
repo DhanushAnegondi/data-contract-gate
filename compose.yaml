@@ -108,7 +108,8 @@ services:
   hourly:
     <<: *app
     command: ["python", "-m", "wikistream", "hourly"]
-    # peak RSS 236 MiB on the 155k-row live hour, 581 MiB on 1.55M rows (design peak 1.8M)
+    # peak RSS 293 MiB on the 155k-row live hour, 408 MiB on 1.55M rows (design peak 1.8M);
+    # docs/evidence/live/hourly-rebuild-equivalence.txt
     mem_limit: 768m
 
   spark:

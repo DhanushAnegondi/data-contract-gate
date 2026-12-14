@@ -120,7 +120,9 @@ Final is a readiness flag: late records can still revise a final hour. The live 
 
 The hourly job rebuilds each changed hour from its Parquet files with pyarrow. A Postgres session lock lets one hourly
 runner write at a time; a second runner waits. The hourly container has a 768 MiB memory limit. The measured peak is
-581 MiB for an hour of 1.55 M rows; the design peak is 1.8 M rows in one hour.
+293 MiB for the live 14:00 hour (154,751 rows) and 408 MiB for a 1.55 M-row input; the design peak is 1.8 M rows in one
+hour. A rebuild of 12 final hours with this code gave the same 2,612 mart rows
+([hourly-rebuild-equivalence.txt](docs/evidence/live/hourly-rebuild-equivalence.txt)).
 
 ![Expand and contract: the translator turns v1 records into the v2 subject and stream, 276,000 records with 0 dead letters; consumers move to v2 by list; the v1 sunset date is 2027-03-14](docs/figures/expand-contract.png)
 
@@ -277,8 +279,8 @@ checkout. In another clone the folder is empty, so the `landing_files_exist` che
 
 | Command | Runs | Result |
 |---|---|---|
-| `uv run pytest tests/unit -q` | Gate, validator, landing, obskit, dqkit and the rest; needs Postgres and Apicurio (`docker compose up -d --wait postgres registry`) | 336 passed in 25.52 s, run 2026-12-14 at `bfee720` ([unit-tests.txt](docs/demo/unit-tests.txt)) |
-| `uv run pytest tests/integration/test_<name>.py -q`, once per file, without `test_stack_volumes.py` | Real Postgres, RabbitMQ, Apicurio and the Spark daily job | 96 passed, 1 skipped across 11 files, run 2026-12-14 at `ab6231e` ([integration-tests.txt](docs/demo/integration-tests.txt)); `test_stack_volumes.py` restarts the stack and was not run |
+| `uv run pytest tests/unit -q` | Gate, validator, landing, obskit, dqkit and the rest; needs Postgres and Apicurio (`docker compose up -d --wait postgres registry`) | 335 passed in 22.23 s, run 2026-12-14 at `d115423` ([unit-tests.txt](docs/demo/unit-tests.txt)) |
+| `uv run pytest tests/integration/test_<name>.py -q`, once per file, without `test_stack_volumes.py` | Real Postgres, RabbitMQ, Apicurio and the Spark daily job | 102 passed, 1 skipped across 12 files, plus 2 Spark tests, run 2026-12-14 at `3d00e5d` ([integration-tests.txt](docs/demo/integration-tests.txt)); `test_stack_volumes.py` restarts the stack and runs in CI only |
 | `uv run python -m contractgate catalog tests/catalog/cases --out <dir>` | The gate on 60 labeled cases | [catalog README](docs/evidence/catalog/README.md) |
 
 [ci.yml](.github/workflows/ci.yml) has four jobs. `check` starts Postgres and Apicurio and runs ruff and the unit tests.
