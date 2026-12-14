@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import uuid
@@ -8,9 +9,11 @@ import httpx
 import pytest
 import yaml
 
+from contractgate.registry import DEFAULT_REGISTRY
+
 ROOT = Path(__file__).resolve().parents[3]
 V1_DIR = ROOT / "contracts/wiki.recentchange/v1"
-REGISTRY_URL = "http://localhost:8080/apis/ccompat/v7"
+REGISTRY_URL = os.environ.get("REGISTRY_URL", DEFAULT_REGISTRY)
 LOGICAL = {"string": "string", "int": "integer", "long": "integer", "boolean": "boolean"}
 
 
