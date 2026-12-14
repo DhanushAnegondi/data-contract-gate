@@ -1,6 +1,6 @@
 # Source cards: buf (claim A7)
 
-Run: 2026-12-14-M0.2a. Fetched 2026-12-14. Doc version: buf.build docs are unversioned (no version string on the pages).
+Fetched 2026-12-14. Doc version: buf.build docs are unversioned (no version string on the pages).
 Context only, not a docs card: GitHub API reports latest bufbuild/buf release tag v1.76.0 on 2026-12-14.
 Domain note: buf.build/docs is the vendor docs site and is not in the official-docs-only allow-list; add a row.
 Fetch method: curl of the public page, text extracted.

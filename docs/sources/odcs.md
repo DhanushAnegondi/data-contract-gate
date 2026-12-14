@@ -1,6 +1,6 @@
 # Source cards: Open Data Contract Standard (claim A8)
 
-Run: 2026-12-14-M0.2a. Fetched 2026-12-14. Doc version read: ODCS v3.2.0
+Fetched 2026-12-14. Doc version read: ODCS v3.2.0
 (GitHub API: latest release tag v3.2.0, published 2026-09-08; docs site https://bitol-io.github.io/open-data-contract-standard/latest/ shows `apiVersion: v3.2.0`).
 Domain note: bitol-io.github.io and github.com/bitol-io are the project's own docs and repo; not in the official-docs-only allow-list, add a row.
 Fetch method: curl of the public page / raw file, text extracted, JSON parsed with python.

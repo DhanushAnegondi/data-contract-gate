@@ -1,6 +1,6 @@
 # Source cards: Avro and Confluent wire format (claims A4, A5, A6)
 
-Run: 2026-12-14-M0.2a. Fetched 2026-12-14. Fetch method: curl of the public page, text extracted.
+Fetched 2026-12-14. Fetch method: curl of the public page, text extracted.
 
 ## A4 Confluent wire format
 
