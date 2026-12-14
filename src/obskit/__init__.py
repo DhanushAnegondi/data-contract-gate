@@ -3,12 +3,13 @@ from obskit.checks import (
     dlq_age,
     dlq_depth,
     freshness,
+    gap_count,
     gaps,
     missing_values,
     null_rate,
     violation_rate,
 )
-from obskit.sink import Alert, alert, record
+from obskit.sink import Alert, alert, record, resolve
 
 __all__ = [
     "Alert",
@@ -17,9 +18,11 @@ __all__ = [
     "dlq_age",
     "dlq_depth",
     "freshness",
+    "gap_count",
     "gaps",
     "missing_values",
     "null_rate",
     "record",
+    "resolve",
     "violation_rate",
 ]

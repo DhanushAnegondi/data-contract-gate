@@ -53,3 +53,8 @@ def dlq_depth(subject: str, depth: int, max_depth: int) -> Result:
 
 def missing_values(subject: str, expected: set[str], seen: set[str]) -> Result:
     return _within("missing_values", subject, float(len(expected - seen)), 0.0)
+
+
+def gap_count(subject: str, ranges: Sequence[tuple[int, int]]) -> Result:
+    missing = sum(end - start for start, end in gaps(ranges))
+    return _within("gaps", subject, float(missing), 0.0)

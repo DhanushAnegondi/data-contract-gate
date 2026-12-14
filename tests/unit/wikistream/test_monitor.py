@@ -1,5 +1,6 @@
 import os
 from datetime import UTC, datetime, timedelta
+from importlib.resources import files
 from uuid import uuid4
 
 import psycopg
@@ -11,15 +12,10 @@ from wikistream import monitor
 ADMIN_DSN = os.environ.get(
     "DCG_TEST_ADMIN_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg"
 )
-DDL = """
-create schema ops; create schema mart;
-create table ops.alert (
-  alert_id bigint generated always as identity primary key, at timestamptz not null,
-  source text not null, check_id text not null, severity text not null, subject text not null,
-  owner text not null, message text not null, dedup_key text not null unique);
-create table ops.metric (
-  at timestamptz not null, name text not null, labels jsonb not null,
-  value double precision not null);
+DDL = (
+    (files("obskit") / "schema.sql").read_text()
+    + """
+create schema mart;
 create table ops.stream_commit (
   consumer_id text not null, stream text not null, first_offset bigint not null,
   n_in int not null, n_out int not null, n_dlq int not null, committed_at timestamptz not null);
@@ -28,6 +24,7 @@ create table ops.dlq_index (
 create table mart.wiki_hourly (
   wiki text not null, hour timestamptz not null, final boolean not null, primary key (wiki, hour));
 """
+)
 
 NOW = datetime(2026, 12, 14, 12, 30, tzinfo=UTC)
 NOW_MS = 1_797_251_400_000
@@ -97,6 +94,8 @@ def seed_healthy(pg):
     commit(pg, NOW - 10 * MIN, n_in=1000, n_dlq=500, first=1000)
     dlq(pg, "validator:rc.raw:7", NOW - HOUR)
     dlq(pg, "validator:rc.raw:3", NOW - 3 * HOUR, triage="replayed")
+    dlq(pg, "validator:rc.raw:9", NOW - 10 * MIN)
+    commit(pg, NOW - MIN, n_in=10_000, n_dlq=0, stream="rc.clean", first=5000)
     mart_hours(pg, [H11 - 2 * HOUR, H11 - HOUR, H11])
 
 
@@ -107,7 +106,7 @@ def test_healthy_stack_passes_every_check_with_hand_derived_values(pg):
         "freshness": (60.0, True),
         "null_rate": (0.5, True),
         "violation_rate": (0.1, True),
-        "dlq_depth": (1.0, True),
+        "dlq_depth": (2.0, True),
         "dlq_age": (3600.0, True),
         "gaps": (0.0, True),
         "missing_values": (0.0, True),
@@ -143,18 +142,61 @@ def test_empty_database_is_stale_and_lacks_the_final_hour_but_nothing_else(pg):
     assert {k for k, r in got.items() if not r.ok} == {"freshness", "missing_values"}
 
 
-def test_publish_alerts_once_per_breach_per_hour(pg):
+def clear(pg):
+    pg.execute("truncate ops.metric, ops.stream_commit, ops.dlq_index, mart.wiki_hourly")
+
+
+def test_a_breach_pages_once_per_incident_and_again_after_it_clears(pg):
     seed_breached(pg)
     results = monitor.collect(pg, NOW)
-    assert monitor.publish(pg, results, NOW) == 6
-    assert monitor.publish(pg, results, NOW + 20 * MIN) == 0
-    assert monitor.publish(pg, results, NOW + HOUR) == 6
+    assert monitor.publish(pg, results) == 6
+    assert monitor.publish(pg, results) == 0
+    assert monitor.publish(pg, results) == 0
+    clear(pg)
+    seed_healthy(pg)
+    assert monitor.publish(pg, monitor.collect(pg, NOW)) == 0
+    assert pg.execute(
+        "select count(*) from ops.alert where dedup_key like '%#closed-%'"
+    ).fetchone() == (6,)
+    clear(pg)
+    seed_breached(pg)
+    assert monitor.publish(pg, monitor.collect(pg, NOW)) == 6
     assert pg.execute("select count(*) from ops.alert").fetchone() == (12,)
+
+
+def test_every_check_pages_or_warns_at_its_own_severity(pg, monkeypatch):
+    monkeypatch.setattr(monitor, "DLQ_DEPTH_MAX", 0)
+    seed_breached(pg)
+    monitor.publish(pg, monitor.collect(pg, NOW))
+    assert dict(pg.execute("select check_id, severity from ops.alert").fetchall()) == {
+        "freshness": "page",
+        "null_rate": "warn",
+        "violation_rate": "warn",
+        "dlq_depth": "warn",
+        "dlq_age": "page",
+        "gaps": "page",
+        "missing_values": "page",
+    }
+
+
+def test_final_hour_is_due_after_h_plus_75_minutes_not_at_it(pg):
+    due = datetime(2026, 12, 14, 12, 15, tzinfo=UTC)
+    mart_hours(pg, [due - 2 * HOUR])
+    assert by_check(monitor.collect(pg, due))["missing_values"].ok
+    late = by_check(monitor.collect(pg, due + timedelta(milliseconds=1)))
+    assert not late["missing_values"].ok
+
+
+def test_cycle_commits_its_writes(scratch_dsn):
+    with psycopg.connect(scratch_dsn) as tx, psycopg.connect(scratch_dsn) as other:
+        monitor.cycle(tx, NOW)
+        assert other.execute("select count(*) from ops.metric").fetchone() == (7,)
+        assert other.execute("select count(*) from ops.alert").fetchone() == (2,)
 
 
 def test_publish_sets_severity_owner_and_message(pg):
     seed_breached(pg)
-    monitor.publish(pg, monitor.collect(pg, NOW), NOW)
+    monitor.publish(pg, monitor.collect(pg, NOW))
     rows = dict(
         pg.execute(
             "select check_id, severity || '/' || owner || '/' || message from ops.alert"
