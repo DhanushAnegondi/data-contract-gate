@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import psycopg
 import pytest
-from tests.integration import test_m13_flow as flow
-from tests.integration.test_m13_flow import (
+from tests.integration import test_validator_flow as flow
+from tests.integration.test_validator_flow import (
     ADMIN,
     AMQP,
     ROOT,

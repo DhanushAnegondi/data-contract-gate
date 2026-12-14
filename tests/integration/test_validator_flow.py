@@ -52,10 +52,10 @@ def env(tmp_path, monkeypatch):
     v1 = tmp_path / "contracts/wiki.recentchange/v1"
     shutil.copytree(src, v1)
     contract = yaml.safe_load((src / "contract.yaml").read_text())
-    names = [f"m13-{tag}.raw", f"m13-{tag}.clean", f"m13-{tag}.dlq"]
+    names = [f"t-{tag}.raw", f"t-{tag}.clean", f"t-{tag}.dlq"]
     for prop in contract["customProperties"]:
         if prop["property"] == "registrySubject":
-            prop["value"] = f"m13-{tag}.v1"
+            prop["value"] = f"t-{tag}.v1"
         if prop["property"] == "streams":
             prop["value"] = names
     (v1 / "contract.yaml").write_text(yaml.safe_dump(contract, sort_keys=False))
@@ -80,11 +80,11 @@ def env(tmp_path, monkeypatch):
         dlq=names[2],
         tag=tag,
         schema=schema,
-        schema_id=register(f"m13-{tag}.v1", schema),
+        schema_id=register(f"t-{tag}.v1", schema),
         stream=stream,
     )
     stream.close()
-    drop_subjects(REGISTRY, [f"m13-{tag}.v1", f"m13-{tag}.other"])
+    drop_subjects(REGISTRY, [f"t-{tag}.v1", f"t-{tag}.other"])
     ch = pika.BlockingConnection(pika.URLParameters(AMQP)).channel()
     for name in names:
         ch.queue_delete(name)
@@ -136,7 +136,7 @@ def test_first_slice_ten_clean_one_r006_reconcile_passes_then_foreign_id_is_d02(
         ("R006", f"validator:{env.raw}:10", 10)
     ]
     assert reconcile.main(["--from", "0", "--to", "11"]) == 0
-    foreign = register(f"m13-{env.tag}.other", {**env.schema, "name": "Other"})
+    foreign = register(f"t-{env.tag}.other", {**env.schema, "name": "Other"})
     raw, _ = producer.encode_events(fixture_lines(1), foreign, wire.parse(env.schema), P)
     env.stream.publish_batch(env.raw, raw)
     assert validate(env, 11) == 0

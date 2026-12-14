@@ -1,6 +1,6 @@
 # Source cards: Apicurio Registry (claims A1, A2, A3)
 
-Run: 2026-12-14-M0.2a. Fetched 2026-12-14. Doc version read: Apicurio Registry 3.4.x
+Fetched 2026-12-14. Doc version read: Apicurio Registry 3.4.x
 (https://www.apicur.io/registry/docs/ redirects to .../apicurio-registry/3.4.x/index.html; a 3.5.x tree is linked from the
 3.4.x index but is not the default target, so 3.4.x is treated as current stable docs).
 Base URL below: B = https://www.apicur.io/registry/docs/apicurio-registry/3.4.x/getting-started

@@ -3,7 +3,7 @@ from collections import Counter
 
 import psycopg
 import pytest
-from tests.integration.test_m13_flow import (  # noqa: F401
+from tests.integration.test_validator_flow import (  # noqa: F401
     env,
     fixture_lines,
     produce,
