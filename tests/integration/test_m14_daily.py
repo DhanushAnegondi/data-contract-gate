@@ -64,6 +64,7 @@ def env(monkeypatch):
             c.execute(migration)
     monkeypatch.setenv("PG_DSN", dsn)
     root = ROOT / "data/landing" / f"m14_{tag}"
+    monkeypatch.setenv("LANDING_DIR", str(root))
     ctx = lander.Context("rc.clean", CACHE, READER, root, SALT.encode())
     with psycopg.connect(dsn, autocommit=True) as conn:
         yield SimpleNamespace(conn=conn, stream=FakeStream(), ctx=ctx, root=root)
@@ -90,6 +91,7 @@ def test_daily_through_spark_equals_the_hand_counts_and_agrees_with_hourly(env):
     assert daily_load.inputs_main(["--day", DAY, "--out", str(listing)]) == 0
     paths = listing.read_text().split()
     assert len(paths) == 5
+    assert all(Path(p).is_absolute() and p.startswith(str(env.root)) for p in paths)
     day_max = env.conn.execute(
         "select max(file_id) from ops.landing_file where event_hour < '2026-12-15'"
     ).fetchone()[0]

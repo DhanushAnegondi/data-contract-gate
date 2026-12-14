@@ -65,7 +65,8 @@ def inputs_main(argv: Sequence[str] | None = None) -> int:
         print(f"daily-inputs: no landing files for {args.day}")
         return 2
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("".join(f"{path}\n" for _, path in files))
+    root = Path(os.environ["LANDING_DIR"])
+    args.out.write_text("".join(f"{root / path}\n" for _, path in files))
     max_file_id = max(file_id for file_id, _ in files)
     Path(f"{args.out}.max_file_id").write_text(f"{max_file_id}\n")
     print(f"daily-inputs: {len(files)} files, max_file_id={max_file_id}")

@@ -108,7 +108,7 @@ def commit(conn, ctx: Context, flush: Flush) -> bool:
                     f.first,
                     f.last,
                     f.event_hour,
-                    str(f.path),
+                    f.path.relative_to(ctx.root).as_posix(),
                     f.rows,
                     f.max_event_ms,
                     f.max_produced_at_ms,

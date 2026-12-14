@@ -82,3 +82,26 @@ def test_a_failing_migration_rolls_back_is_not_recorded_and_stops_the_run(scratc
     assert run.returncode != 0
     assert pg("select string_agg(name, ',') from public.schema_migrations", DB) == "001_ok.sql"
     assert pg("select count(*) from t", DB) == "0"
+
+
+def test_0006_makes_landing_paths_relative_and_a_rerun_changes_nothing(scratch_db, tmp_path):
+    pg(
+        "create schema ops; create table ops.landing_file (file_id int, path text);"
+        " insert into ops.landing_file values"
+        " (1, '/data/landing/wiki-recentchange/event_date=2026-12-14/hour=01/a.parquet'),"
+        " (2, '/home/u/data/landing/wiki-recentchange/event_date=2026-12-14/hour=02/b.parquet'),"
+        " (3, 'wiki-recentchange/event_date=2026-12-14/hour=03/c.parquet'),"
+        " (4, '/elsewhere/odd.parquet')",
+        DB,
+    )
+    sql = (ROOT / "sql/migrations/0006_landing_relative.sql").read_text()
+    write(tmp_path, "0006_landing_relative.sql", sql)
+    assert migrate(tmp_path).stdout.strip() == "applied 1"
+    rows = pg("select path from ops.landing_file order by file_id", DB).splitlines()
+    assert rows == [
+        "wiki-recentchange/event_date=2026-12-14/hour=01/a.parquet",
+        "wiki-recentchange/event_date=2026-12-14/hour=02/b.parquet",
+        "wiki-recentchange/event_date=2026-12-14/hour=03/c.parquet",
+        "/elsewhere/odd.parquet",
+    ]
+    assert migrate(tmp_path).stdout.strip() == "applied 0"
