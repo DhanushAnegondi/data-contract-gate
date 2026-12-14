@@ -77,3 +77,15 @@ pass error landing_files_exist 0
 dqkit_exit=0
 exit=0
 
+
+# Rerun on the host after the relative-landing-path fix (LANDING_DIR points at the bind-mounted folder)
+$ PG_DSN=postgresql://dcg_app:***@127.0.0.1:5432/dcg LANDING_DIR=data/landing DQ_CHECKS_DIR=dq/checks DQ_SEARCH_PATH=ops,mart uv run python -m dqkit run   (on the host)
+at: 2026-12-14T06:04:28Z, commit 9af2258
+pass error commit_overlaps 0
+pass warn daily_stale 0
+pass warn dlq_untriaged_age 0
+pass warn hour_not_final 0
+pass error hourly_sanity 0
+pass error hourly_vs_daily 0
+pass error landing_files_exist 0
+exit=0

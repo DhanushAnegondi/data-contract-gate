@@ -1,0 +1,31 @@
+# Integration tests, one file at a time, against the running compose stack
+# commit ab6231e, run 2026-12-14; test_stack_volumes.py not run (it restarts the stack)
+# for f in ...; do uv run pytest tests/integration/test_$f.py -q | tail -2; done
+== validator_flow
+7 passed, 8 warnings in 47.89s
+== expand_contract
+4 passed, 4 warnings in 6.53s
+== stream_seams
+7 passed, 1 skipped, 2 warnings in 8.37s
+== failure_paths
+27 passed, 27 warnings in 63.79s (0:01:03)
+== hourly
+...............                                                          [100%]
+15 passed in 4.37s
+== crash_recovery
+4 passed, 4 warnings in 21.70s
+== hourly_reruns
+...                                                                      [100%]
+3 passed in 1.47s
+== streams
+..                                                                       [100%]
+2 passed in 1.06s
+== daily
+...                                                                      [100%]
+3 passed in 25.00s
+== migrate
+....                                                                     [100%]
+4 passed in 5.42s
+== schema
+....................                                                     [100%]
+20 passed in 5.71s

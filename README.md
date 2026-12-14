@@ -30,7 +30,7 @@ holds the command and its verbatim output. Full table: [SUMMARY.md](docs/evidenc
 | Dead letters can be replayed once | 10,000 published once; a second run publishes 0 | [drill-replay-10k.txt](docs/evidence/live/drill-replay-10k.txt) |
 | Expand and contract works | 276,000 records on `rc.v2.clean`, 0 translator dead letters | [drill-expand-contract.txt](docs/evidence/live/drill-expand-contract.txt) |
 | No raw editor name is stored | 0 hits in 85,377 Postgres text values and 142 Parquet files | [pii-check.txt](docs/evidence/live/pii-check.txt) |
-| Quality checks | 7 of 7 pass inside the app image | [dq.txt](docs/evidence/live/dq.txt) |
+| Quality checks | 7 of 7 pass, in the app image and on the host | [dq.txt](docs/evidence/live/dq.txt) |
 | Validator throughput with 1% bad records | median about 8,000 records/s (6 runs, 4,396 to 9,689) | [perf-validator.md](docs/evidence/perf-validator.md) |
 
 ## Demo
@@ -219,7 +219,7 @@ newest final hour, so run it after that.
 | Command | Runs | Result |
 |---|---|---|
 | `uv run pytest tests/unit -q` | Gate, validator, landing, obskit, dqkit and the rest, no Docker | 336 passed in 25.52 s, run 2026-12-14 at `bfee720` ([unit-tests.txt](docs/demo/unit-tests.txt)) |
-| `uv run pytest tests/integration -m integration -q` | Real Postgres, RabbitMQ and Apicurio | Needs the stack; not re-run for this page, so no count is given |
+| `uv run pytest tests/integration -m integration -q` | Real Postgres, RabbitMQ and Apicurio | 96 passed, 1 skipped over 11 files, run 2026-12-14 at `ab6231e` ([integration-tests.txt](docs/demo/integration-tests.txt)); `test_stack_volumes.py` restarts the stack and was not run |
 | `uv run python -m contractgate catalog tests/catalog/cases --out <dir>` | The gate on 60 labeled cases | [catalog README](docs/evidence/catalog/README.md) |
 
 [ci.yml](.github/workflows/ci.yml) has four jobs. `check` runs ruff and the unit tests. `integration` starts Postgres,
