@@ -162,6 +162,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     while True:
         try:
             with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
+                conn.execute("select pg_advisory_lock(hashtext('hourly'))")
                 n = run_once(conn, root, hours)
             print(f"hourly: rebuilt {n} hours")
         except psycopg.OperationalError as e:
