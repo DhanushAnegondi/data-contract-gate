@@ -65,9 +65,8 @@ def migrated():
 
 def test_second_run_applies_nothing(migrated):
     first, second = migrated
-    assert (first.returncode, first.stdout.strip().startswith("applied 3")) == (0, True), (
-        first.stderr
-    )
+    n_files = len(list((ROOT / "sql/migrations").glob("*.sql")))
+    assert (first.returncode, first.stdout.strip()) == (0, f"applied {n_files}"), first.stderr
     assert (second.returncode, second.stdout.strip()) == (0, "applied 0"), second.stderr
 
 
@@ -78,9 +77,9 @@ def test_commit_row_whose_counts_do_not_add_up_is_rejected():
     assert attempt(insert % (6, 4)).returncode == 0
 
 
-def test_commit_row_whose_count_differs_from_offset_range_is_rejected():
-    bad = attempt(COMMIT + "n_in, n_out, n_dlq) values ('v', 'rc.raw', 0, 8, 10, 10, 0)")
-    assert bad.returncode != 0 and "n_in_matches_range" in bad.stderr
+def test_sparse_commit_row_is_accepted_because_stream_offsets_have_gaps():
+    sparse = attempt(COMMIT + "n_in, n_out, n_dlq) values ('v', 'rc.raw', 0, 208, 200, 200, 0)")
+    assert sparse.returncode == 0, sparse.stderr
 
 
 @pytest.mark.parametrize(

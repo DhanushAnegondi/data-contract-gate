@@ -35,4 +35,7 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
-markers = ["integration: needs the compose stack (make up)"]
+markers = [
+  "integration: needs the compose stack (make up)",
+  "perf: throughput and latency measurements (RUN_PERF=1)",
+]
