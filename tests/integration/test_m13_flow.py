@@ -1,6 +1,8 @@
 import json
 import os
 import shutil
+import subprocess
+import time
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,8 +24,6 @@ AMQP = os.environ.get("RABBITMQ_URL", "amqp://dcg:dcg_dev_rabbit@127.0.0.1:5672/
 REGISTRY = os.environ.get("REGISTRY_URL", "http://127.0.0.1:8080/apis/ccompat/v7")
 ADMIN = os.environ.get("PG_ADMIN_DSN", "postgresql://dcg_admin:dcg_dev_admin@127.0.0.1:5432/dcg")
 P = 1_797_211_960_000
-DESIGN = (ROOT / "docs/design.md").read_text()
-DDL = DESIGN[DESIGN.index("```sql", DESIGN.index("## 9.")) + 6 :].split("```")[0]
 
 
 def register(subject, schema):
@@ -39,8 +39,14 @@ def env(tmp_path, monkeypatch):
     with psycopg.connect(ADMIN, autocommit=True) as c:
         c.execute(sql.SQL("create database {}").format(sql.Identifier(db)))
     dsn = ADMIN.rsplit("/", 1)[0] + "/" + db
-    with psycopg.connect(dsn, autocommit=True) as c:
-        c.execute(DDL)
+    migrated = subprocess.run(
+        ["bash", "docker/migrate.sh"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "MIGRATE_DB": db},
+    )
+    assert migrated.returncode == 0, migrated.stderr
     src = ROOT / "contracts/wiki.recentchange/v1"
     v1 = tmp_path / "contracts/wiki.recentchange/v1"
     shutil.copytree(src, v1)
@@ -59,6 +65,7 @@ def env(tmp_path, monkeypatch):
         "REGISTRY_URL": REGISTRY,
         "SCHEMA_CACHE_DIR": str(tmp_path / "cache"),
         "CONTRACTS_DIR": str(tmp_path / "contracts"),
+        "GIT_SHA": "abc1234",
     }.items():
         monkeypatch.setenv(k, v)
     stream = Stream(AMQP)
@@ -122,6 +129,7 @@ def test_first_slice_ten_clean_one_r006_reconcile_passes_then_foreign_id_is_d02(
     assert [(d.headers["src_offset"], d.headers["replay"]) for d in clean] == [
         (i, 0) for i in range(10)
     ]
+    assert {d.headers["validator"] for d in clean} == {"abc1234"}
     assert [(d.headers["rule_id"], d.headers["dlq_key"], d.headers["src_offset"]) for d in dlq] == [
         ("R006", f"validator:{env.raw}:10", 10)
     ]
@@ -134,7 +142,7 @@ def test_first_slice_ten_clean_one_r006_reconcile_passes_then_foreign_id_is_d02(
         ("D02", foreign)
     ]
     assert reconcile.main(["--from", "0", "--to", "12"]) == 0
-    assert reconcile.main(["--from", "0", "--to", "13"]) == 1
+    assert reconcile.main(["--from", "0", "--to", "13"]) == 0
 
 
 def test_crash_after_confirms_before_commit_repeats_the_window_and_reconciles(env, monkeypatch):
@@ -162,7 +170,7 @@ def test_second_validator_exits_4_on_the_lock_and_a_stale_one_on_the_fence(env, 
         assert validator.lock(first, env.raw) is True
         assert validator.main(["--contract", str(env.dir)]) == 4
     assert validate(env, 10) == 0
-    monkeypatch.setattr(validator, "_next_offset", lambda conn, stream: 0)
+    monkeypatch.setattr(validator, "_next_offset", lambda conn, stream: 5)
     assert validate(env, 10) == 4
     assert scalar(env, "select count(*) from ops.stream_commit") == 1
 
@@ -211,3 +219,36 @@ def test_replay_publishes_a_fixed_record_once_even_when_rc_dlq_holds_it_twice(en
     assert record["timestamp"] == json.loads(fixture_lines(11)[10])["timestamp"]
     assert scalar(env, "select count(*) from ops.dlq_index where triage = 'replayed'") == 1
     assert reconcile.main(["--from", "0", "--to", "11"]) == 0
+
+
+def test_sparse_raw_offsets_validate_commit_and_reconcile_against_offsets_read(env):
+    ch = pika.BlockingConnection(pika.URLParameters(AMQP)).channel()
+    ch.queue_delete(env.raw)
+    ch.queue_declare(
+        env.raw,
+        durable=True,
+        arguments={"x-queue-type": "stream", "x-stream-max-segment-size-bytes": 4096},
+    )
+    lines = fixture_lines(200)
+    for start in range(0, 200, 20):
+        produce(env, lines[start : start + 20])
+    tail = env.stream.tail_offset(env.raw)
+    assert tail > 200
+    assert validate(env, tail - 1) == 0
+    assert len(read(env, env.clean)) == 200
+    assert scalar(env, "select sum(n_in) from ops.stream_commit") == 200
+    assert reconcile.main(["--from", "0", "--to", str(tail)]) == 0
+    assert reconcile.main(["--from", "0", "--to", str(tail + 1)]) == 0
+
+
+def test_reconcile_reads_rc_clean_only_from_the_commit_before_the_range(env, monkeypatch):
+    junk = [(b"junk", {"src_offset": 10, "replay": 0, "event_id": "junk"})]
+    env.stream.publish_batch(env.clean, junk)
+    time.sleep(2.5)
+    produce(env, slice_lines()[:5])
+    assert validate(env, 4) == 0
+    produce(env, slice_lines()[5:])
+    assert validate(env, 10) == 0
+    monkeypatch.setattr(reconcile, "MARGIN_S", 1, raising=False)
+    assert reconcile.main(["--from", "5", "--to", "11"]) == 0
+    assert reconcile.main(["--from", "0", "--to", "11"]) == 1

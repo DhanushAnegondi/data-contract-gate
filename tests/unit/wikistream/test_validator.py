@@ -106,3 +106,18 @@ def test_suppressed_backlog_never_enters_the_window_and_a_straddling_batch_is_sp
         tripped = b.add(i, *counted(result, 9_999)) or tripped
     assert straddle == (500, 0)
     assert tripped is False
+
+
+def test_a_record_without_an_int_produced_at_header_is_dead_lettered_as_d04():
+    first, second, third = deliveries(records()[:3])
+    batch = [
+        first,
+        Delivery(1, second.body, {"event_id": "x"}, 2),
+        Delivery(2, third.body, {"produced_at_ms": "soon"}, 3),
+    ]
+    result = validate_batch(batch, FakeSchemaCache({7: SCHEMA}), READER, RULES)
+    assert [d.offset for d in result.clean] == [0]
+    assert [(x.delivery.offset, x.rule_id, x.schema_id) for x in result.dead] == [
+        (1, "D04", 7),
+        (2, "D04", 7),
+    ]

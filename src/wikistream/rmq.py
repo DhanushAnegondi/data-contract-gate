@@ -3,6 +3,7 @@ import threading
 import time
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import pika
 from pika.exceptions import AMQPConnectionError, ConnectionClosed, StreamLostError
@@ -98,6 +99,14 @@ class Stream:
         finally:
             ch.close()
         return top + 1
+
+    def offset_at(self, stream: str, ts_s: float) -> int:
+        ch, inbox = self._open(stream, datetime.fromtimestamp(int(ts_s), UTC), 1)
+        try:
+            d = self._next(ch, inbox, 0.5)
+        finally:
+            ch.close()
+        return d.offset if d is not None else self.tail_offset(stream)
 
     def read_range(self, stream: str, start: int, end: int) -> Iterator[Delivery]:
         end = min(end, self.tail_offset(stream))
