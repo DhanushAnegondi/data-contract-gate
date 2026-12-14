@@ -190,13 +190,15 @@ def test_the_lander_takes_its_session_lock_again_after_its_connection_dies(
 class _Stop(Exception): ...
 
 
-def halt_and_poll(env, monkeypatch, polls):
+def halt_and_poll(env, monkeypatch, polls, after_first_sleep=None):
     event = json.loads(fixture_lines(1)[0])
     produce(env, [json.dumps(event | {"timestamp": event["timestamp"] * 1000})] * 500)
     slept = []
 
     def sleep(s):
         slept.append(s)
+        if len(slept) == 1 and after_first_sleep:
+            after_first_sleep()
         if len(slept) == polls:
             raise _Stop
 
@@ -217,6 +219,17 @@ def test_a_halt_page_the_webhook_failed_arrives_on_the_next_poll(env, monkeypatc
         (204, *page),
     ]
     assert scalar(env, "select count(*) from ops.alert where severity = 'page'") == 1
+
+
+def test_a_halt_page_is_sent_again_while_the_broker_is_down(env, monkeypatch):
+    def broker_down(url):
+        raise BrokerUnavailable("broker down")
+
+    with webhook([500]) as (url, got):
+        monkeypatch.setenv("ALERT_WEBHOOK_URL", url)
+        down = lambda: monkeypatch.setattr(validator, "Stream", broker_down)  # noqa: E731
+        assert halt_and_poll(env, monkeypatch, 2, after_first_sleep=down) == [30, 30]
+    assert [status for status, _, _ in got] == [500, 204]
 
 
 def test_a_halt_whose_commit_fails_sends_no_page(env, monkeypatch):

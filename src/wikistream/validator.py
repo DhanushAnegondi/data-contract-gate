@@ -342,15 +342,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print(f"validate: {CONSUMER} on {ctx.raw} already holds the advisory lock")
                     return FENCED
                 with psycopg.connect(dsn, autocommit=True) as conn:
-                    stream = Stream(url)
-                    try:
-                        missing = [s for s in (ctx.clean, ctx.dlq) if not stream.exists(s)]
-                        if missing:
-                            print(f"validate: output streams missing: {missing}")
-                            return 2
-                        code = run(ctx, stream, conn)
-                    finally:
-                        stream.close()
+                    # Halted: page again without touching the broker, which may be down too.
+                    code = HALTED if _halted(conn, ctx.contract) else None
+                    if code is None:
+                        stream = Stream(url)
+                        try:
+                            missing = [s for s in (ctx.clean, ctx.dlq) if not stream.exists(s)]
+                            if missing:
+                                print(f"validate: output streams missing: {missing}")
+                                return 2
+                            code = run(ctx, stream, conn)
+                        finally:
+                            stream.close()
                     hook = os.environ.get("ALERT_WEBHOOK_URL")
                     if code == HALTED and hook and (halt := _halted(conn, ctx.contract)):
                         notify(hook, _page(ctx, *halt))

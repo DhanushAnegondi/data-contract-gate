@@ -5,8 +5,11 @@ def lock(
     dsn: str, consumer: str, stream: str, held: psycopg.Connection | None = None
 ) -> psycopg.Connection | None:
     if held is not None and not held.closed:
-        held.execute("select 1")
-        return held
+        try:
+            held.execute("select 1")
+            return held
+        except psycopg.OperationalError:
+            held.close()  # the server dropped the session and its lock: take it again
     conn = psycopg.connect(dsn, autocommit=True)
     if conn.execute(
         "select pg_try_advisory_lock(hashtext(%s), hashtext(%s))", (consumer, stream)
