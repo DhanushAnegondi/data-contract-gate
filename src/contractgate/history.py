@@ -1,4 +1,5 @@
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -45,7 +46,7 @@ def subject_history(repo: Path, ref: str, subject: str) -> History:
     return History(versions, revisions)
 
 
-def _snapshots(repo: Path, ref: str, subject: str):
+def _snapshots(repo: Path, ref: str, subject: str) -> Iterator[tuple[str, Path, dict]]:
     log = git(repo, "log", "--first-parent", "--reverse", "--format=%H", ref, "--", "contracts/")
     for sha in log.split():
         listing = git(repo, "ls-tree", "-r", "-z", "--name-only", sha, "--", "contracts/")
