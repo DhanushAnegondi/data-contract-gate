@@ -10,6 +10,7 @@ import yaml
 from wikistream.schemas import load_contract, v1_dir
 
 WARN_DAYS = 7
+STAGES = ("validator",)
 HEARTBEAT_HOURS = 24
 
 
@@ -26,11 +27,22 @@ def sunset_notices(
     contract: str, oncall: str, sunset: date, today: date, consumers: list[dict], seen: set[str]
 ) -> list[Notice]:
     days = (sunset - today).days
+    declared = {c["id"] for c in consumers}
+    strangers = [
+        Notice(
+            "warn",
+            f"{contract}:{id}",
+            oncall,
+            f"{id} read v1 in the last {HEARTBEAT_HOURS} h and is not in consumers.yaml",
+            f"sunset:{contract}:{id}:{today}:undeclared",
+        )
+        for id in sorted(seen - declared)
+    ]
     if days > WARN_DAYS:
-        return []
+        return strangers
     severity = "warn" if days >= 1 else "page"
     when = f"in {days} days" if days >= 1 else f"since {sunset}"
-    return [
+    return strangers + [
         Notice(
             severity,
             f"{contract}:{c['id']}",
@@ -106,8 +118,9 @@ def check_main(argv: Sequence[str] | None = None) -> int:
             r[0]
             for r in conn.execute(
                 "select consumer_id from ops.consumer_version where contract = %s and major = 1"
-                " and last_seen_at >= now() - make_interval(hours => %s)",
-                (args.contract, HEARTBEAT_HOURS),
+                " and last_seen_at >= now() - make_interval(hours => %s)"
+                " and consumer_id <> all(%s)",
+                (args.contract, HEARTBEAT_HOURS, list(STAGES)),
             )
         }
         notices = sunset_notices(args.contract, oncall, sunset, today, consumers, seen)

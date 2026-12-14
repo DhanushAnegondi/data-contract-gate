@@ -133,7 +133,23 @@ schema:
             implementation: {check: between, value: [1000000000000, 9999999999999]}
             dimension: accuracy
             severity: error
-            description: A seconds value (about 1.7e9) fails. v1 rules R007 and R008 bound the instant upstream on rc.clean; the translator input has passed them.
+            description: A seconds value (about 1.7e9) fails. v1 timestamp x 1000 always passes.
+          - id: R007
+            name: event_ts_not_future
+            type: custom
+            engine: dcg-validator
+            implementation: {check: not_after_produced, value: 300}
+            dimension: accuracy
+            severity: error
+            description: event_ts <= produced_at_ms + 300 s (header from the producer).
+          - id: R008
+            name: event_ts_not_too_late
+            type: custom
+            engine: dcg-validator
+            implementation: {check: not_before_produced, value: 86400}
+            dimension: timeliness
+            severity: error
+            description: produced_at_ms - event_ts <= 86400 s. Bounds lateness so hourly and daily totals converge.
       - name: length_old
         logicalType: integer
         physicalType: '["null","long"]'
@@ -181,7 +197,7 @@ slaProperties:
     property: maxLateness
     value: 24
     unit: h
-    description: v1 rule R008, enforced on rc.clean before translation. Later events go to rc.dlq.
+    description: Rule R008. Later events go to rc.dlq.
   - id: hourlyAvailability
     property: timeOfAvailability
     value: H+75m

@@ -237,6 +237,12 @@ def test_sunset_check_and_retire_follow_dates_heartbeats_and_migrated_to(env, ca
         c.execute("update ops.consumer_version set last_seen_at = now() - interval '2 days'")
     assert sunset.check_main([*check, "2027-03-15"]) == 0
     assert len(alerts()) == 3
+    for stranger in ("dash2", "validator"):
+        sunset.seen_main(["--id", stranger, "--contract", "wiki-recentchange", "--major", "1"])
+    assert sunset.check_main([*check, "2027-03-15"]) == 0
+    assert [a[:2] for a in alerts() if a[2] == "sunsetDate"].count(
+        ("warn", "wiki-ingest-oncall")
+    ) == 1
 
     retire = ["--contract", "wiki-recentchange", "--major", "1", "--today"]
     assert sunset.retire_main([*retire, "2027-03-13"]) == 1
