@@ -60,7 +60,7 @@ def run(conn: psycopg.Connection, checks: Sequence[Check], run_id: UUID) -> list
                 conn.execute("set local statement_timeout = '30s'")
                 rows = violating_rows(conn, check)
             status, count, sample = ("fail" if rows else "pass"), len(rows), rows[:SAMPLE_ROWS]
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - a crashing check is recorded as error, the run goes on
             status, count, sample = "error", CRASHED, [{"error": f"{type(exc).__name__}: {exc}"}]
         conn.execute(
             "insert into dq_result (run_id, check_id, ran_at, status, violations, sample)"
