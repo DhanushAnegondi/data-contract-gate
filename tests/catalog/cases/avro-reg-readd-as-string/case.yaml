@@ -1,0 +1,6 @@
+id: avro-reg-readd-as-string
+format: avro
+label: breaking
+expect_check: REG
+why: 'v1 has edit_size int default 0, v2 drops it, head re-adds edit_size as string default ''''. head vs v2 is compatible; head vs v1 conflicts on the type, so only an all-versions check catches
+  it.'

@@ -1,0 +1,5 @@
+id: proto-buf-fields-moved-into-oneof
+format: protobuf
+label: breaking
+expect_check: BUF
+why: edit_note = 12 and bot_note = 13 move from plain fields into a new oneof 'note'. buf FILE includes FIELD_SAME_ONEOF (a field must stay in the same oneof); the buf rule set only removes FIELD_NO_DELETE from the set. Wire bytes are identical but oneof semantics (last one wins, case tracking) change. Rule not in docs/sources/buf.md; cited from buf.build/docs/breaking/rules.

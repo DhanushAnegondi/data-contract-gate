@@ -1,0 +1,5 @@
+id: avro-res-enum-symbol-added-with-default
+format: avro
+label: safe
+expect_check: RES
+why: EditKind gains CATEGORIZE but the enum declares default EDIT. A v1 reader meeting the unknown writer symbol uses the reader enum default (A5.5); a head reader knows every v1 symbol. Safe twin of avro-res-enum-symbol-added-no-default.

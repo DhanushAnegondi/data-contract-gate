@@ -1,0 +1,5 @@
+id: proto-s01-in-set-mixed
+format: protobuf
+label: breaking
+expect_check: S01
+why: 'R003 loses ''external'' and gains ''import'': set size equal, mixed direction. Any domain change is breaking (S01).'

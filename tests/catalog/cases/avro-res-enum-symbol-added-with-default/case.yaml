@@ -1,0 +1,5 @@
+id: avro-res-enum-symbol-added-with-default
+format: avro
+label: safe
+expect_check: RES
+why: 'Enum has default EDIT in v1; head adds CATEGORIZE. Avro 5.5: an old reader maps the unknown symbol to its default.'

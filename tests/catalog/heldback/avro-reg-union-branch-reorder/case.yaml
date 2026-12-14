@@ -1,0 +1,5 @@
+id: avro-reg-union-branch-reorder
+format: avro
+label: safe
+expect_check: REG
+why: 'edit_ref union [''null'',''string'',''long''] -> [''null'',''long'',''string''], default null still matches the first branch. Avro 1.12 resolution of two unions maps each writer branch to the first matching reader branch by type (A5.7), so the set of branches is what matters, not their position: both directions resolve.'

@@ -2,4 +2,4 @@ id: avro-s03-logicaltype-added
 format: avro
 label: breaking
 expect_check: S03
-why: timestamp long -> long with logicalType timestamp-millis while the contract unit stays s. Registry compatibility ignores logical types (S03 Avro logicalType, Sol 2).
+why: timestamp long -> long with logicalType timestamp-millis while the contract unit stays s. Registry compatibility ignores logical types (S03 Avro logicalType).

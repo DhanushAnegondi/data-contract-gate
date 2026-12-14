@@ -1,0 +1,5 @@
+id: proto-buf-new-oneof-new-fields
+format: protobuf
+label: safe
+expect_check: BUF
+why: A new oneof edit_target holding two brand-new fields (12, 13; never used). FIELD_SAME_ONEOF only judges fields present in both versions; nothing existing moves, no number is reused, nothing is deleted. Additive.

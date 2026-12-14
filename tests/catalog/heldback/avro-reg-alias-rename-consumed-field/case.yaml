@@ -1,0 +1,5 @@
+id: avro-reg-alias-rename-consumed-field
+format: avro
+label: breaking
+expect_check: REG
+why: 'bot renamed is_bot with aliases [''bot'']. The alias lets a head reader map v1 writer data (A5.1), but a v1 reader has field bot with no default and the head writer has no bot: error (A5.2). FULL needs both directions, so it fails; S06 also fires (lander, hourly-aggregate, spark-daily, translator-v2 read bot).'

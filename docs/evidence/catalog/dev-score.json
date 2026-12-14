@@ -1,10 +1,27 @@
 {
-  "tp": 22,
-  "tn": 26,
+  "tp": 30,
+  "tn": 30,
   "fp": 0,
   "fn": 0,
   "errors": 0,
   "cases": [
+    {
+      "id": "avro-reg-field-added-with-default",
+      "label": "safe",
+      "expect_check": "REG",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
     {
       "id": "avro-reg-field-doc-edit",
       "label": "safe",
@@ -80,6 +97,28 @@
       "checks_fired": []
     },
     {
+      "id": "avro-reg-readd-as-string",
+      "label": "breaking",
+      "expect_check": "REG",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "REG",
+        "RES",
+        "S03",
+        "S04"
+      ]
+    },
+    {
       "id": "avro-reg-trap-default-dropped",
       "label": "breaking",
       "expect_check": "REG",
@@ -136,6 +175,23 @@
         "REG",
         "RES"
       ]
+    },
+    {
+      "id": "avro-res-enum-symbol-added-with-default",
+      "label": "safe",
+      "expect_check": "RES",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
     },
     {
       "id": "avro-res-enum-symbols-reordered",
@@ -452,6 +508,25 @@
       ]
     },
     {
+      "id": "avro-s04-default-flipped",
+      "label": "breaking",
+      "expect_check": "S04",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S04"
+      ]
+    },
+    {
       "id": "avro-s04-field-doc-edit-default-kept",
       "label": "safe",
       "expect_check": "S04",
@@ -541,6 +616,23 @@
       ]
     },
     {
+      "id": "avro-s05-latency-tightened",
+      "label": "safe",
+      "expect_check": "S05",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
+    {
       "id": "avro-s06-consumer-added",
       "label": "safe",
       "expect_check": "S06",
@@ -558,6 +650,25 @@
       "checks_fired": []
     },
     {
+      "id": "avro-s06-field-removed-consumer-reads",
+      "label": "breaking",
+      "expect_check": "S06",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S06"
+      ]
+    },
+    {
       "id": "avro-s06-unread-field-removed",
       "label": "safe",
       "expect_check": "S06",
@@ -573,6 +684,25 @@
         "affected"
       ],
       "checks_fired": []
+    },
+    {
+      "id": "avro-s07-mode-downgrade",
+      "label": "breaking",
+      "expect_check": "S07",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "REG",
+        "RES",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S07"
+      ]
     },
     {
       "id": "avro-s07-mode-upgraded-backward-to-full",
@@ -691,6 +821,40 @@
       ]
     },
     {
+      "id": "proto-buf-field-deleted-reserved",
+      "label": "safe",
+      "expect_check": "BUF",
+      "predicted": "safe",
+      "exit": 0,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": []
+    },
+    {
+      "id": "proto-buf-int32-to-int64-same-wire",
+      "label": "breaking",
+      "expect_check": "BUF",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "BUF"
+      ]
+    },
+    {
       "id": "proto-buf-message-added",
       "label": "safe",
       "expect_check": "BUF",
@@ -757,6 +921,42 @@
       "checks_fired": []
     },
     {
+      "id": "proto-s01-in-set-mixed",
+      "label": "breaking",
+      "expect_check": "S01",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S01"
+      ]
+    },
+    {
+      "id": "proto-s01-range-shifted",
+      "label": "breaking",
+      "expect_check": "S01",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S01"
+      ]
+    },
+    {
       "id": "proto-s01-rule-removed",
       "label": "breaking",
       "expect_check": "S01",
@@ -772,6 +972,24 @@
       ],
       "checks_fired": [
         "S01"
+      ]
+    },
+    {
+      "id": "proto-s02-key-order-swapped",
+      "label": "breaking",
+      "expect_check": "S02",
+      "predicted": "breaking",
+      "exit": 1,
+      "checks_ran": [
+        "format",
+        "lint",
+        "history",
+        "BUF",
+        "semantic",
+        "affected"
+      ],
+      "checks_fired": [
+        "S02"
       ]
     },
     {

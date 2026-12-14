@@ -2,4 +2,4 @@ id: avro-s01-in-set-removed
 format: avro
 label: breaking
 expect_check: S01
-why: R003 loses the value 'external'. The accepted domain shrinks; v1 data holding it is now rejected (design s6 step 8 S01, Sol 1).
+why: R003 loses the value 'external'. The accepted domain shrinks; v1 data holding it is now rejected (design s6 step 8 S01).

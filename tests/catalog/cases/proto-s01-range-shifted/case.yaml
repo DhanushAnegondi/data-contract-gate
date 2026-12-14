@@ -1,0 +1,5 @@
+id: proto-s01-range-shifted
+format: protobuf
+label: breaking
+expect_check: S01
+why: 'R004 -2..32767 -> 0..40000: narrowed at the low end, widened at the high end. Mixed direction, breaking.'

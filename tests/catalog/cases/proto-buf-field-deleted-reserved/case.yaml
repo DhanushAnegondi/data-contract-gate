@@ -1,0 +1,5 @@
+id: proto-buf-field-deleted-reserved
+format: protobuf
+label: safe
+expect_check: BUF
+why: 'edit_note = 12 deleted with `reserved 12;` and `reserved "edit_note";`, no consumer reads it (A7.4, design s6 step 7: reserved fixes it).'

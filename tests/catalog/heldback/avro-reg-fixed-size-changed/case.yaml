@@ -1,0 +1,5 @@
+id: avro-reg-fixed-size-changed
+format: avro
+label: breaking
+expect_check: REG
+why: 'edit_digest fixed Digest size 16 -> 32. Avro 1.12 resolution: ''both schemas are fixed whose sizes and (unqualified) names match'' (spec Schema Resolution; not in docs/sources/avro.md). Sizes differ, so neither direction resolves, even though the field has a default.'

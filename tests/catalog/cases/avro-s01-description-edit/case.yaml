@@ -2,4 +2,4 @@ id: avro-s01-description-edit
 format: avro
 label: safe
 expect_check: S01
-why: description.purpose and a field description reworded; no domain change (safe list, Sol 1).
+why: description.purpose and a field description reworded; no domain change (safe list).

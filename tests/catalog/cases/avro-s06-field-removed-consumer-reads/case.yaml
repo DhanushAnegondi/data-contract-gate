@@ -1,0 +1,5 @@
+id: avro-s06-field-removed-consumer-reads
+format: avro
+label: breaking
+expect_check: S06
+why: minor (default null) removed. Avro compatibility passes (default covers it) but lander and translator-v2 read minor (S06).

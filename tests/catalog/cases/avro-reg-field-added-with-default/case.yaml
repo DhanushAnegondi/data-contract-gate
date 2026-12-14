@@ -1,0 +1,5 @@
+id: avro-reg-field-added-with-default
+format: avro
+label: safe
+expect_check: REG
+why: 'edit_summary string default '''' added, no rule, no consumer. Avro 5.2 + 5.3: both directions resolve.'

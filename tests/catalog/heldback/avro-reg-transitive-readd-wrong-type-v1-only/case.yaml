@@ -1,0 +1,5 @@
+id: avro-reg-transitive-readd-wrong-type-v1-only
+format: avro
+label: breaking
+expect_check: REG
+why: 'v1 has revision_note string default ''''; v2 removes it (compatible, field has a default); head re-adds it as int default 0. head vs v2 resolves (writer lacks it, reader default; writer extra ignored), head vs v1 does not: string and int are not promotable (A5.4). A latest-only check passes.'

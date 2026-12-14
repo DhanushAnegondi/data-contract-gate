@@ -1,0 +1,5 @@
+id: avro-s05-dlqtriage-loosened
+format: avro
+label: breaking
+expect_check: S05
+why: 'SLA dlqTriage 1 d -> 3 d: a later triage promise is a loosened promise-only SLA (design s6 step 8 S05 lists dlqTriage). Schema unchanged.'

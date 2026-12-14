@@ -1,0 +1,5 @@
+id: proto-s02-key-order-swapped
+format: protobuf
+label: breaking
+expect_check: S02
+why: 'Composite key (event_id, wiki) becomes (wiki, event_id): same set, positions swapped (S02 key order).'

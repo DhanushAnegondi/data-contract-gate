@@ -1,0 +1,5 @@
+id: avro-s07-mode-downgrade
+format: avro
+label: breaking
+expect_check: S07
+why: compatibility FULL_TRANSITIVE -> FULL (ADR 0001). Schema unchanged.

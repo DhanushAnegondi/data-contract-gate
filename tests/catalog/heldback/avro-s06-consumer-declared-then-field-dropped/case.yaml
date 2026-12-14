@@ -1,0 +1,5 @@
+id: avro-s06-consumer-declared-then-field-dropped
+format: avro
+label: breaking
+expect_check: S06
+why: 'revision_note (default '''') had no reader in v1; v2 changes only consumers.yaml to add audit-export reading it (safe on its own); head drops the field and trims the consumer''s list. Registry is compatible (reader default, A5.2) but S06: a field removed that a base consumer reads, even when a default keeps the schema compatible. Twin of avro-s06-unread-field-removed.'

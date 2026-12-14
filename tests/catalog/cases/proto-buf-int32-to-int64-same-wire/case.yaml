@@ -1,0 +1,5 @@
+id: proto-buf-int32-to-int64-same-wire
+format: protobuf
+label: breaking
+expect_check: BUF
+why: 'namespace int32 -> int64: same varint wire type, but buf FILE has FIELD_SAME_TYPE (strictest category, A7.2). The naive wire-compatible reading says safe.'

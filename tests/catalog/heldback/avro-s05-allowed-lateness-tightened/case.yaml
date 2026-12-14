@@ -1,0 +1,5 @@
+id: avro-s05-allowed-lateness-tightened
+format: avro
+label: safe
+expect_check: S05
+why: 'SLA allowedLateness 10 m -> 5 m: hours close earlier, an earlier promise. S05 only fires on loosening (a larger value); it is not maxLateness, which rule R008 reads (S01). Schema unchanged.'

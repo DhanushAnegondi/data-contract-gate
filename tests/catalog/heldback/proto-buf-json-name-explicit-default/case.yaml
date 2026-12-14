@@ -1,0 +1,5 @@
+id: proto-buf-json-name-explicit-default
+format: protobuf
+label: safe
+expect_check: BUF
+why: event_id gets [json_name = "eventId"], which is exactly the name protoc derives from event_id (lowerCamelCase). The descriptor's json_name is populated either way, so FIELD_SAME_JSON_NAME (FILE) compares equal strings and stays quiet. Changing it to any other value would be breaking under FILE; this is the no-op spelling.

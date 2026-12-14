@@ -1,0 +1,5 @@
+id: proto-buf-optional-field-added
+format: protobuf
+label: safe
+expect_check: BUF
+why: proto3 `optional int64 revision_id = 12` added with a never-used number. Explicit presence adds a synthetic oneof, but a synthetic oneof of a new field moves nothing; readers of v1 data see it unset (zero default). No rule in FILE flags an added field.

@@ -1,0 +1,5 @@
+id: avro-s04-default-flipped
+format: avro
+label: breaking
+expect_check: S04
+why: edit_count default 0 -> 1. Avro compatibility ignores default values, but resolved records differ for old writers (S04 default changed).

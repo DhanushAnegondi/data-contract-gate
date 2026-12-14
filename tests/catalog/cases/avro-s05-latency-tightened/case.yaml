@@ -1,0 +1,5 @@
+id: avro-s05-latency-tightened
+format: avro
+label: safe
+expect_check: S05
+why: 'SLA latency 5 m -> 3 m: a stronger promise, no consumer loses anything.'
