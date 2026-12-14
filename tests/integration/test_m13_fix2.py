@@ -1,6 +1,7 @@
 import http.server
 import json
 import queue
+import re
 import subprocess
 import threading
 import time
@@ -269,6 +270,54 @@ def test_producer_keeps_writing_raw_through_a_postgres_drop_and_saves_later(env,
     assert [d.headers["event_id"] for d in read(env, env.raw)] == ids(lines)
     assert scalar(env, "select count(*) from ops.dlq_index where rule_id = 'P01'") == 1
     assert scalar(env, "select last_event_id from ops.producer_state") == "C"
+
+
+def outage(monkeypatch, calls):
+    def save(conn, dead, last_event_id):
+        calls.append(len(dead))
+        if len(calls) < 99:
+            raise psycopg.OperationalError("down")
+
+    monkeypatch.setattr(producer, "_save", save)
+    monkeypatch.setattr(producer, "BATCH_MAX", 1)
+
+
+def test_postgres_connects_carry_a_5_second_timeout(env, monkeypatch):
+    seen = []
+    real = psycopg.connect
+    monkeypatch.setattr(
+        producer.psycopg, "connect", lambda dsn, **kw: seen.append(kw) or real(dsn, **kw)
+    )
+    fake_sse(monkeypatch, [["id: A"]])
+    with pytest.raises(_Done):
+        producer.main([])
+    assert [kw["connect_timeout"] for kw in seen] == [5]
+
+
+def test_the_save_retry_obeys_the_state_throttle_during_an_outage(env, monkeypatch):
+    calls = []
+    outage(monkeypatch, calls)
+    monkeypatch.setattr(producer, "STATE_EVERY_S", 3600)
+    lines = fixture_lines(2)
+    fake_sse(monkeypatch, [["id: A", "data: {bad", "data: " + lines[0], "data: " + lines[1]]])
+    with pytest.raises(_Done):
+        producer.main([])
+    assert len(calls) == 1
+
+
+def test_unsaved_keeps_the_newest_records_and_warns_with_the_dropped_count(
+    env, monkeypatch, capsys
+):
+    calls = []
+    outage(monkeypatch, calls)
+    monkeypatch.setattr(producer, "UNSAVED_MAX", 2, raising=False)
+    monkeypatch.setattr(producer, "STATE_EVERY_S", 0)
+    fake_sse(monkeypatch, [["id: A"] + [f"data: {{bad{i}" for i in range(5)]])
+    with pytest.raises(_Done):
+        producer.main([])
+    out = capsys.readouterr().out
+    dropped = [int(m) for m in re.findall(r"WARN dropped (\d+) unsaved", out)]
+    assert max(calls) == 2 and sum(dropped) == 3
 
 
 def slow_first_delivery(monkeypatch, s, delay_s):
