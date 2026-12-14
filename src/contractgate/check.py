@@ -61,19 +61,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     started, clock = datetime.now(UTC), time.monotonic()
     steps: dict[str, int] = {}
     shas = {"base": args.base, "head": args.head}
-    registry = os.environ.get("REGISTRY_URL", DEFAULT_REGISTRY)
     try:
         require_full_clone(args.repo)
         shas = {k: git(args.repo, "rev-parse", f"{v}^{{commit}}").strip() for k, v in shas.items()}
         findings, hit = _gate(
             args.repo,
-            (shas["base"], shas["head"]),
-            (registry, args.subject_prefix),
-            steps,
-            started.date(),
+            base=shas["base"],
+            head=shas["head"],
+            registry_url=os.environ.get("REGISTRY_URL", DEFAULT_REGISTRY),
+            subject_prefix=args.subject_prefix,
+            steps=steps,
+            today=started.date(),
         )
     except (GateInfraError, OSError) as e:  # OSError: a missing tool such as npx or git
-        findings, hit = [Finding("INFRA", "", None, None, None, "infra", None, None, str(e))], []
+        findings, hit = [Finding("INFRA", "", "infra", str(e))], []
     code = exit_code(findings)
     report = GateReport(
         OUTCOMES[code],
@@ -106,8 +107,16 @@ def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text()) if path.exists() else {}
 
 
-def _gate(repo: Path, refs: tuple[str, str], registry: tuple[str, str], steps, today: date):
-    base, head = refs
+def _gate(
+    repo: Path,
+    *,
+    base: str,
+    head: str,
+    registry_url: str,
+    subject_prefix: str,
+    steps: dict[str, int],
+    today: date,
+) -> tuple[list[Finding], list[dict]]:
     with TemporaryDirectory() as tmp:
         head_root = Path(tmp)
         _export(repo, head, head_root)
@@ -135,7 +144,13 @@ def _gate(repo: Path, refs: tuple[str, str], registry: tuple[str, str], steps, t
         hit: list[dict] = []
         for contract_dir in [d for d in dirs if d in changed]:
             found, rows = _gate_contract(
-                repo, base, head, head_root / contract_dir, registry, steps
+                repo,
+                head_root / contract_dir,
+                base=base,
+                head=head,
+                registry_url=registry_url,
+                subject_prefix=subject_prefix,
+                steps=steps,
             )
             findings += [f for f in found if f.failure_class != "info" or f not in findings]
             hit += rows
@@ -189,7 +204,7 @@ def _shared_subjects(head_root: Path, dirs: list[Path]) -> list[Finding]:
         subject = custom(_load(head_root / d / "contract.yaml"))["registrySubject"]
         by_subject.setdefault(subject, []).append(str(d))
     return [
-        Finding("L14", "", None, None, None, "lint", None, None, f"{s} is declared by {names}")
+        Finding("L14", "", "lint", f"{s} is declared by {names}")
         for s, names in sorted(by_subject.items())
         if len(names) > 1
     ]
@@ -220,9 +235,7 @@ def _removed_subjects(
             findings.append(_info(f"{d}: base consumers file is not valid, removal not checked"))
         elif not _retired(contract, consumers, today):
             message = f"{d}: subject {subject} removed before its sunsetDate and consumer migration"
-            findings.append(
-                Finding("L15", str(d), None, None, None, "lint", subject, None, message)
-            )
+            findings.append(Finding("L15", str(d), "lint", message, old=subject))
     return findings
 
 
@@ -238,7 +251,7 @@ def _retired(contract: dict, consumers: dict, today: date) -> bool:
 
 
 def _info(message: str) -> Finding:
-    return Finding("INFO", "", None, None, None, "info", None, None, message)
+    return Finding("INFO", "", "info", message)
 
 
 def _consumer_drop(
@@ -267,10 +280,19 @@ def _consumer_drop(
     if unchanged:
         return []
     message = f"{contract_dir}: a PR that drops a consumer must change nothing else"
-    return [Finding("L12", str(contract_dir), None, None, None, "lint", None, None, message)]
+    return [Finding("L12", str(contract_dir), "lint", message)]
 
 
-def _gate_contract(repo, base, head, head_dir: Path, registry, steps):
+def _gate_contract(
+    repo: Path,
+    head_dir: Path,
+    *,
+    base: str,
+    head: str,
+    registry_url: str,
+    subject_prefix: str,
+    steps: dict[str, int],
+) -> tuple[list[Finding], list[dict]]:
     contract = _load(head_dir / "contract.yaml")
     props = custom(contract)
     with _step(steps, "format"):
@@ -282,10 +304,13 @@ def _gate_contract(repo, base, head, head_dir: Path, registry, steps):
     mode = custom(prior[-1].contract)["compatibility"] if prior else props["compatibility"]
     findings: list[Finding] = []
     if prior and fmt == "avro":
-        url, prefix = registry
         with _step(steps, "REG"):
             findings += registry_check(
-                url, prefix + props["registrySubject"], mode, prior, new.schema_text
+                registry_url,
+                subject_prefix + props["registrySubject"],
+                mode,
+                prior,
+                new.schema_text,
             )
         with _step(steps, "RES"):
             findings += [

@@ -58,9 +58,7 @@ def registry_check(
     schemas = [json.loads(new), *(json.loads(v.schema_text) for v in seeded)]
     field_lists = [[f["name"] for f in schema["fields"]] for schema in schemas]
     return [
-        Finding(
-            "REG", "", _field(message, field_lists), None, None, "breaking", None, None, message
-        )
+        Finding("REG", "", "breaking", message, field=_field(message, field_lists))
         for message in verdict.get("messages") or [f"is_compatible=false under {mode}"]
     ]
 

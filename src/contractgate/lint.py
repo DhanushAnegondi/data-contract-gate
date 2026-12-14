@@ -90,7 +90,7 @@ def avro_type_name(t: object) -> object:
 def lint(contract_dir: Path, odcs_schema: dict, base_contract: dict | None) -> list[Finding]:
     def finding(check: str, message: str, field: str | None = None, old=None, new=None) -> Finding:
         return Finding(
-            check, cid, field, None, None, "lint", old, new, f"{contract_dir}: {message}"
+            check, cid, "lint", f"{contract_dir}: {message}", field=field, old=old, new=new
         )
 
     cid = contract_dir.as_posix()
