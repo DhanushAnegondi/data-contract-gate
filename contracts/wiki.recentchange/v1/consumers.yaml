@@ -5,7 +5,7 @@ consumers:
     owner: wiki-ingest
     contact: wiki-ingest-oncall
     reads: rc.clean
-    fields: [event_id, wiki, type, user, bot, minor, timestamp, length_old, length_new]
+    fields: [event_id, wiki, type, namespace, user, bot, minor, timestamp, length_old, length_new]
     purpose: Hourly Parquet landing files; source of truth for both marts.
     since: 2026-12-14
   - id: hourly-aggregate
@@ -25,9 +25,9 @@ consumers:
   - id: freshness-monitor
     owner: platform-obs
     contact: platform-obs-oncall
-    reads: rc.clean
-    fields: [timestamp, user]
-    purpose: obskit freshness and user null rate against the contract SLAs.
+    reads: ops.metric
+    fields: [user]
+    purpose: obskit freshness (produced_at header) and user null rate from the validator and lander per-commit metrics.
     since: 2026-12-14
   - id: wiki-trends-dashboard
     owner: wiki-analytics
@@ -35,4 +35,12 @@ consumers:
     reads: mart.wiki_hourly
     fields: [wiki, type, bot, timestamp, length_old, length_new]
     purpose: External reader of hourly edit counts and byte deltas per wiki.
+    since: 2026-12-14
+  - id: translator-v2
+    owner: wiki-ingest
+    contact: wiki-ingest-oncall
+    reads: rc.clean
+    fields: [event_id, wiki, type, namespace, title, user, bot, minor, timestamp, length_old, length_new]
+    purpose: Translates v1 to v2 into rc.v2.clean; stays on v1 after retirement.
+    internal: true
     since: 2026-12-14
