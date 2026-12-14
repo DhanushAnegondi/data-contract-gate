@@ -47,3 +47,7 @@ sys	0m11.583s
 perf_exit=0
 exit=0
 
+
+# Correction (2026-12-14): the note above is wrong about the batch wait. The producer sets produced_at_ms
+# after the batch has filled (src/wikistream/producer.py:146-148), so the latency runs from batch encoding to
+# validator commit and does not include the wait for the batch to fill.
