@@ -1,0 +1,21 @@
+/home/user/Downloads/Vertical/data-contract-gate/.claude/worktrees/agent-af7448dd5dfceca75/scripts/drill.py:161: DeprecationWarning: BlockingConnection is deprecated and will be removed in Pika 2.0. Use Connection instead, which runs its own IOLoop on a background thread and provides a thread-safe blocking API that does not stall heartbeats on slow message processing. See https://pika.github.io/pika/latest/modules/adapters/thread_safe/
+  ch = pika.BlockingConnection(pika.URLParameters(AMQP)).channel()
+drill replay-10k
+  validator returns HALTED: 5 [ok]
+  open halt rows: 1 [ok]
+  dlq rule ids: R006 x1 [ok]
+  ms records in rc.clean: 0 [ok]
+resume: closed the halt on wiki-recentchange; offsets <= 1999 stay outside the breaker
+  resume closes the halt: 0 [ok]
+  backlog drains: 0 [ok]
+  dead letters held: 2000 [ok]
+replay R006: published 2000, still failing 0 []
+  replay: exit 0 [ok]
+  landed once: 2000 [ok]
+replay R006: published 0, still failing 0 []
+  replay again: exit 0 [ok]
+  second run lands 0: 2000 [ok]
+  triaged replayed: 2000 [ok]
+reconcile [0, 2000): read 2000, clean 0, dlq 2000, missing [], both [], extra [], uncovered [], ledger n_in 2000
+  reconcile: exit 0 [ok]
+RESULT PASS

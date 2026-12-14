@@ -1,0 +1,8 @@
+drill registry-outage: NOT RUN LIVE (lead instruction, shared registry in use); M3.1 runs it.
+dry path: restart-in-finally and fail-closed logic, run without the stack:
+tests/unit/scripts/test_drill_logic.py::test_the_registry_restarts_after_a_body_that_passes PASSED [ 20%]
+tests/unit/scripts/test_drill_logic.py::test_the_registry_restarts_after_a_body_that_fails PASSED [ 40%]
+tests/unit/scripts/test_drill_logic.py::test_the_registry_restarts_when_the_stop_itself_fails PASSED [ 60%]
+tests/unit/scripts/test_drill_logic.py::test_a_new_registration_against_a_dead_registry_fails_closed PASSED [ 80%]
+tests/unit/scripts/test_drill_logic.py::test_a_failed_expectation_raises_and_a_met_one_does_not PASSED [100%]
+============================== 5 passed in 0.32s ===============================
